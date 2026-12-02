@@ -93,14 +93,13 @@ export const KEY = {
   toneOn: qualified(ON_TONE),
 } as const;
 
-/** `v` clamped to the field's range (rounded for integer fields); the default
- *  for a value that isn't a finite number. Reads and writes both go through
- *  this: the shader sees the bag as written, so an out-of-range typed value
- *  must not get past the write. */
+/** `v` clamped to the field's range and rounded, since every field steps by 1;
+ *  the default for a value that isn't a finite number. Reads and writes both go
+ *  through this: the shader sees the bag as written, so an out-of-range typed
+ *  value must not get past the write. */
 function fit(f: FieldSpec, v: unknown): number {
   if (typeof v !== "number" || !Number.isFinite(v)) return f.def;
-  const c = Math.min(f.max, Math.max(f.min, v));
-  return f.type === "int" ? Math.round(c) : c;
+  return Math.round(Math.min(f.max, Math.max(f.min, v)));
 }
 
 function value(bag: Record<string, unknown>, f: FieldSpec): number {

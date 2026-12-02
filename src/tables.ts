@@ -62,7 +62,8 @@ export interface TonerDef {
 }
 
 export const TONERS: readonly TonerDef[] = [
-  { label: "None", nodes: [[0, 0], [0, 0], [0, 0], [0, 0]] },
+  // The Toning heading doesn't name this Select, so its empty choice does.
+  { label: "No toner", nodes: [[0, 0], [0, 0], [0, 0], [0, 0]] },
   { label: "Sepia", nodes: [[30, 0.1], [32, 0.45], [35, 0.6], [38, 0.4]] },
   { label: "Selenium", nodes: [[330, 0.35], [345, 0.25], [20, 0.08], [0, 0]] },
   { label: "Gold", nodes: [[220, 0.25], [215, 0.25], [210, 0.15], [200, 0.05]] },

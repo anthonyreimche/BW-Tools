@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FrameSample } from "../src/frame";
 import { KEY } from "../src/params";
-import type { CanvasPoint, DevelopParams, DevelopStoreState } from "../src/safelight";
+import type { CanvasPoint, DevelopParams, DevelopState } from "../src/safelight";
 import { captureOriginal, type CaptureDeps } from "../src/sample";
 import { LABEL_TARGET, dragBands, readPress, targetTool, type TargetIo, type TargetSample } from "../src/target";
 
@@ -129,12 +129,12 @@ describe("captureOriginal", () => {
   const PREVIEW = { exposure: 1 } as unknown as DevelopParams;
   const SAMPLE: FrameSample = { data: new Uint8ClampedArray(4), width: 1, height: 1 };
 
-  function deps(state: Partial<DevelopStoreState>) {
+  function deps(state: Partial<DevelopState>) {
     const bitmap = { width: 800, height: 600, close: vi.fn() } as unknown as ImageBitmap;
     const capture = vi.fn(async () => bitmap);
     const readback = vi.fn(() => SAMPLE);
     const d: CaptureDeps = {
-      develop: () => ({ photoId: "p1", params: PARAMS, previewParams: null, paramBag: {}, ...state }) as DevelopStoreState,
+      develop: () => ({ photoId: "p1", params: PARAMS, previewParams: null, paramBag: {}, ...state }) as DevelopState,
       capture,
       readback,
     };

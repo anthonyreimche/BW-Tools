@@ -30,12 +30,20 @@ Colour is untouched.
   ±100, more for saturated colours and not at all for greys. **Auto** sets the
   eight so the photo's colour contrast survives in grey. **Target** lets you
   drag up or down over a colour in the photo to do the same by hand.
-- **Selective colour**: keep one hue in colour (Hue, Range, Amount). The kept
-  colour takes the brightness the B&W conversion gives it.
+- **Selective colour**: keep one hue in colour (Colour, Hue, Range, Amount).
+  The kept colour takes the brightness the B&W conversion gives it. The
+  **Colour** field opens a hue picker, and its eyedropper picks the hue from
+  the photo as it looks before the conversion.
 - **Toning**: *Toner* recipes (Sepia, Selenium, Gold, Cyanotype, Platinum,
-  Copper, Split) that tint by tone the way chemical toners do, with a strength;
-  split toning (Highlights and Shadows hue and saturation, Balance); and a
-  *Paper* tint that shows most in the whites. Toning never changes a pixel's
+  Copper, Split (selenium + sepia)) that tint by tone the way chemical toners
+  do, with a strength; split toning (Highlights and Shadows hue and
+  saturation, Balance); and a *Paper* tint that shows most in the whites.
+  Balance moved right spreads the Shadows colour into lighter tones, and moved
+  left spreads the Highlights colour into darker tones; Preferences ▸ Black &
+  White can turn the slider round so right favours Highlights instead, without
+  changing how existing edits look. The Highlights, Shadows and Paper swatches
+  open a hue and saturation picker, and their eyedroppers pick the colour from
+  the photo as it looks before the conversion. Toning never changes a pixel's
   brightness, except the paper tint, which darkens the whites slightly, as a
   tinted paper does.
 - **In masks**: add Black & White to a mask from the Masking panel's Adjust tab
@@ -83,7 +91,7 @@ Copy/Paste, and renders the same in Develop, the Before view and export.
 
 ## Requirements
 
-Safelight 3.1.0 or later.
+Safelight 3.2.9 or later.
 
 ## Licence
 

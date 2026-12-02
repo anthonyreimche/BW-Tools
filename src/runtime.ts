@@ -17,8 +17,8 @@ export function api(): SafelightAPI {
 
 export function h<P extends object>(
   type: string | ComponentType<P>,
-  props?: (Attributes & P) | null,
+  props?: (Attributes & Omit<P, "children"> & { children?: ReactNode }) | null,
   ...children: ReactNode[]
 ): ReactElement {
-  return api().react.createElement(type, props, ...children);
+  return api().react.createElement(type, props as (Attributes & P) | null, ...children);
 }

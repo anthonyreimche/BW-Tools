@@ -7,7 +7,7 @@
 // mask's in the Masking panel's Adjust tab. Auto and the target tool read the
 // whole photo and write the photo's own mix, so they show only in the dock.
 
-import type { CSSProperties, ReactElement } from "react";
+import type { HTMLAttributes, ReactElement } from "react";
 import { LABEL_BW, LABEL_COLOUR, runAuto } from "./actions";
 import { conversionWeights } from "./model";
 import {
@@ -20,14 +20,10 @@ import {
   type BwParams,
   type NumericKey,
 } from "./params";
+import { balanceTitle } from "./prefs";
 import { api, h } from "./runtime";
 import { store } from "./store";
 import { BAND_LABELS, CUSTOM_RESPONSE, FILTERS, RESPONSES, TONERS } from "./tables";
-
-const PAD: CSSProperties = { padding: "6px 8px 8px" };
-const LABEL: CSSProperties = { fontSize: 11, color: "var(--color-text-secondary)", whiteSpace: "nowrap" };
-const GROW: CSSProperties = { flex: "1 1 auto", minWidth: 0 };
-const AUTO_FAILED_MS = 2000;
 
 /** A hue slider's track: the colour wheel unrolled. */
 export const HUE_TRACK =
@@ -56,25 +52,22 @@ export async function pressAuto(run: () => Promise<boolean> = runAuto): Promise<
   } catch (err) {
     console.warn("[black-and-white] Auto failed:", err);
   } finally {
-    store().getState().setAuto(ok ? "idle" : "failed");
+    store().getState().setAuto("idle");
   }
-  if (!ok) {
-    setTimeout(() => {
-      if (store().getState().auto === "failed") store().getState().setAuto("idle");
-    }, AUTO_FAILED_MS);
-  }
+  if (!ok) api().ui.notify({ message: "Auto couldn't read the photo", tone: "warning" });
 }
 
 type Choice = "response" | "filterType" | "toner";
 
 export function BwPanel(): ReactElement {
-  const { Slider } = api().components;
+  const { Slider, AutoButton, PickerIcon } = api().components;
   const { Button, Select, SegmentedControl, Section, Row, Stack, ColourField } = api().ui;
   const scope = api().develop.useParamScope();
   const inMask = scope.maskId !== null;
   const photoId = api().stores.useDevelopStore((s) => s.photoId);
   const target = store()((s) => s.target);
   const auto = store()((s) => s.auto);
+  const balanceDirection = store()((s) => s.balanceDirection);
   const p = readParams(scope.getParams());
 
   // Drags outrun React's renders, so a change that builds on the current
@@ -83,19 +76,40 @@ export function BwPanel(): ReactElement {
   const write = (patch: Record<string, number>) => scope.setParams(patch);
   const commit = (what: string) => scope.commit(`Black & White ${what}`);
 
-  const slider = (label: string, key: NumericKey, min: number, max: number, track?: string) =>
-    h(Slider, {
+  const slider = (
+    label: string,
+    key: NumericKey,
+    min: number,
+    max: number,
+    {
+      track,
+      history = label.toLowerCase(),
+      title,
+      reversed = false,
+    }: { track?: string; history?: string; title?: string; reversed?: boolean } = {},
+  ) => {
+    // `|| 0` keeps a reversed zero from showing or storing as -0.
+    const shown = (v: number) => (reversed ? -v : v) || 0;
+    return h(Slider, {
       key,
       label,
-      value: p[key],
+      value: shown(p[key]),
       min,
       max,
       step: 1,
-      defaultValue: DEFAULTS[key],
+      defaultValue: shown(DEFAULTS[key]),
       trackBackground: track,
-      onChange: (v: number) => write(fieldPatch(key, v)),
-      onCommit: () => commit(label.toLowerCase()),
+      title,
+      onChange: (v: number) => write(fieldPatch(key, shown(v))),
+      onCommit: () => commit(history),
     });
+  };
+
+  // Sliders that share a short label (four Hues, two Strengths, two sets of
+  // Red, Green and Blue) are told apart by the named group around them; core's
+  // Slider takes its accessible name from the visible label.
+  const group = (key: string, name: string, child: ReactElement | null) =>
+    child && h<HTMLAttributes<HTMLDivElement>>("div", { key, role: "group", "aria-label": name }, child);
 
   // The eyedropper samples the photo as it was before the conversion: the
   // treatment off, so the pick is the colour the stages receive, not grey.
@@ -117,6 +131,21 @@ export function BwPanel(): ReactElement {
       onCommit: () => commit(satKey ? `${label.toLowerCase()} colour` : "hue"),
     });
 
+  const tone = (key: string, label: string, hueKey: NumericKey, satKey: NumericKey) => {
+    const name = label.toLowerCase();
+    return group(
+      key,
+      label,
+      h(
+        Stack,
+        { gap: 2 },
+        colourField(label, hueKey, satKey),
+        slider("Hue", hueKey, 0, 360, { track: HUE_TRACK, history: `${name} hue` }),
+        slider("Saturation", satKey, 0, 100, { history: `${name} saturation` }),
+      ),
+    );
+  };
+
   const bandSlider = (label: string, i: number) =>
     h(Slider, {
       key: `band${i}`,
@@ -134,25 +163,23 @@ export function BwPanel(): ReactElement {
       onCommit: () => commit(`${label.toLowerCase()} mix`),
     });
 
-  const choice = (label: string, key: Choice, options: readonly { label: string }[]) =>
-    h(
-      Row,
-      { key, gap: 6 },
-      h("span", { style: LABEL }, label),
-      h(
-        "div",
-        { style: GROW },
-        h(Select, {
-          value: String(p[key]),
-          ariaLabel: label,
-          options: options.map((o, i) => ({ value: String(i), label: o.label })),
-          onChange: (v: string) => {
-            write(fieldPatch(key, Number(v)));
-            commit(label.toLowerCase());
-          },
-        }),
-      ),
-    );
+  // The Section a choice opens is its heading; a Field label would stack a
+  // second heading in the same look right under it.
+  const choice = (label: string, key: Choice, title: string, options: readonly { label: string }[]) =>
+    h(Select, {
+      key,
+      value: String(p[key]),
+      ariaLabel: label,
+      title,
+      options: options.map((o, i) => ({ value: String(i), label: o.label })),
+      onChange: (v: string) => {
+        const i = Number(v);
+        // An unstored default shows as chosen; storing it would be a step that changes nothing.
+        if (i === live()[key]) return;
+        write(fieldPatch(key, i));
+        commit(`${label.toLowerCase()}: ${options[i]?.label ?? v}`);
+      },
+    });
 
   const setTreatment = (on: boolean) => {
     if (on === live().on) return;
@@ -175,74 +202,102 @@ export function BwPanel(): ReactElement {
     onChange: (v: string) => setTreatment(v === "bw"),
   });
 
-  if (!p.on) return h(Stack, { gap: 6, style: PAD }, treatment);
+  // Inset as core's panels are in the dock; a mask's card insets its own.
+  const inset = inMask ? undefined : { padding: 12 };
+
+  if (!p.on) return h(Stack, { gap: 6, style: inset }, treatment);
 
   const custom = p.response === CUSTOM_RESPONSE;
+  const weights = custom ? weightsReadout(p) : undefined;
   const mixTools = inMask
     ? null
     : h(
         Row,
-        { gap: 4 },
-        h(
-          Button,
-          {
-            size: "sm",
-            disabled: !photoId || auto === "busy",
-            title: "Set the eight colours so the photo's colour contrast survives in grey",
-            onClick: () => void pressAuto(),
-          },
-          auto === "failed" ? "Couldn't read the photo" : "Auto",
-        ),
+        // Core's AutoButton carries a bottom margin, so a centred row sets it
+        // above Target; their tops line up instead.
+        { key: "tools", justify: "space-between", align: "flex-start" },
         h(
           Button,
           {
             size: "sm",
             active: target,
+            "aria-pressed": target,
             disabled: !photoId,
             title: "Drag up or down over a colour in the photo to lighten or darken it (Esc ends)",
             onClick: () => store().getState().setTarget(!target),
           },
+          h(PickerIcon, {}),
           "Target",
         ),
+        h(AutoButton, {
+          disabled: !photoId || auto === "busy",
+          title: "Set the eight colours so the photo's colour contrast survives in grey",
+          onClick: () => void pressAuto(),
+        }),
       );
 
   return h(
     Stack,
-    { gap: 8, style: PAD },
+    { gap: 6, style: inset },
     treatment,
     h(
       Section,
-      { key: "conversion", title: "Conversion" },
+      { key: "response", title: "Response" },
       h(
         Stack,
         { gap: 4 },
-        choice("Response", "response", RESPONSES),
+        choice("Response", "response", "How the film turns each colour into grey", RESPONSES),
         custom
-          ? h(
-              "div",
-              { key: "weights", title: weightsReadout(p) },
-              h(Stack, { gap: 4 }, slider("Red", "mixR", -200, 200), slider("Green", "mixG", -200, 200), slider("Blue", "mixB", -200, 200)),
+          ? group(
+              "weights",
+              "Custom response",
+              h(
+                Stack,
+                { gap: 2 },
+                slider("Red", "mixR", -200, 200, { title: weights }),
+                slider("Green", "mixG", -200, 200, { title: weights }),
+                slider("Blue", "mixB", -200, 200, { title: weights }),
+              ),
             )
           : null,
-        choice("Filter", "filterType", FILTERS),
-        p.filterType !== 0 ? slider("Strength", "filterStrength", 0, 100) : null,
       ),
     ),
     h(
       Section,
-      { key: "mix", title: "Mix", right: mixTools },
-      h(Stack, { gap: 1 }, ...BAND_LABELS.map((label, i) => bandSlider(label, i))),
+      { key: "filter", title: "Filter" },
+      h(
+        Stack,
+        { gap: 4 },
+        choice("Filter", "filterType", "A coloured filter over the lens: it lightens its own colour and darkens the opposite", FILTERS),
+        p.filterType !== 0
+          ? group("strength", "Filter", slider("Strength", "filterStrength", 0, 100, { history: "filter strength" }))
+          : null,
+      ),
+    ),
+    h(
+      Section,
+      { key: "mix", title: "Mix" },
+      h(
+        Stack,
+        { gap: 4 },
+        mixTools,
+        group("bands", "Mix", h(Stack, { gap: 2 }, ...BAND_LABELS.map((label, i) => bandSlider(label, i)))),
+      ),
     ),
     h(
       Section,
       { key: "keep", title: "Selective colour" },
-      h(
-        Stack,
-        { gap: 1 },
-        colourField("Colour", "keepHue"),
-        slider("Hue", "keepHue", 0, 360, HUE_TRACK),
-        slider("Range", "keepRange", 5, 90),
-        slider("Amount", "keepAmount", 0, 100),
+      group(
+        "keep",
+        "Selective colour",
+        h(
+          Stack,
+          { gap: 2 },
+          colourField("Colour", "keepHue"),
+          slider("Hue", "keepHue", 0, 360, { track: HUE_TRACK }),
+          slider("Range", "keepRange", 5, 90),
+          slider("Amount", "keepAmount", 0, 100),
+        ),
       ),
     ),
     h(
@@ -251,18 +306,17 @@ export function BwPanel(): ReactElement {
       h(
         Stack,
         { gap: 4 },
-        choice("Toner", "toner", TONERS),
-        p.toner !== 0 ? slider("Strength", "tonerStrength", 0, 100) : null,
-        colourField("Highlights", "hiHue", "hiSat"),
-        slider("Highlights hue", "hiHue", 0, 360, HUE_TRACK),
-        slider("Highlights saturation", "hiSat", 0, 100),
-        colourField("Shadows", "shHue", "shSat"),
-        slider("Shadows hue", "shHue", 0, 360, HUE_TRACK),
-        slider("Shadows saturation", "shSat", 0, 100),
-        slider("Balance", "balance", -100, 100),
-        colourField("Paper", "paperHue", "paperSat"),
-        slider("Paper hue", "paperHue", 0, 360, HUE_TRACK),
-        slider("Paper saturation", "paperSat", 0, 100),
+        choice("Toner", "toner", "A toner recipe that tints the print by tone", TONERS),
+        p.toner !== 0
+          ? group("strength", "Toner", slider("Strength", "tonerStrength", 0, 100, { history: "toner strength" }))
+          : null,
+        tone("hi", "Highlights", "hiHue", "hiSat"),
+        tone("sh", "Shadows", "shHue", "shSat"),
+        slider("Balance", "balance", -100, 100, {
+          title: balanceTitle(balanceDirection),
+          reversed: balanceDirection === "highlights",
+        }),
+        tone("paper", "Paper", "paperHue", "paperSat"),
       ),
     ),
   );

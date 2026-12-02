@@ -27,6 +27,7 @@ export function convertStage(): ProcessingStageContribution {
     helpers: CONVERT_HELPERS,
     uniforms: stageUniforms("convert"),
     presetScope: "global",
+    dormantWhen: { on: 0 },
     // A mask's copy runs right after this one, on the colours it hands on: on
     // a photo in Colour it converts inside the mask; on one already in Black &
     // White it gets greys, which the mix and selective colour can't act on.
@@ -45,6 +46,7 @@ export function toneStage(): ProcessingStageContribution {
     helpers: TONE_HELPERS,
     uniforms: stageUniforms("tone"),
     presetScope: "global",
+    dormantWhen: { on: 0 },
     // Declared so the host adds no clip: on process version 2 a display stage
     // without a space is clipped ahead of its block, outside its `on` gate,
     // which would clip every Colour photo before the core Vignette and Grain.

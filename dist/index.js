@@ -163,7 +163,7 @@ var e = [
 	40
 ], s = [
 	{
-		label: "None",
+		label: "No toner",
 		nodes: [
 			[0, 0],
 			[0, 0],
@@ -292,9 +292,7 @@ var y = v("convert", "on", 0, 0, 1, "Black & White"), b = v("tone", "on", 0, 0, 
 	toneOn: D(b)
 };
 function k(e, t) {
-	if (typeof t != "number" || !Number.isFinite(t)) return e.def;
-	let n = Math.min(e.max, Math.max(e.min, t));
-	return e.type === "int" ? Math.round(n) : n;
+	return typeof t != "number" || !Number.isFinite(t) ? e.def : Math.round(Math.min(e.max, Math.max(e.min, t)));
 }
 function A(e, t) {
 	return k(t, e[D(t)]);
@@ -334,32 +332,32 @@ function ne() {
 function F(e) {
 	return A(e, y) > .5;
 }
-function re(e) {
+function I(e) {
 	let t = F(e);
 	return t === A(e, b) > .5 ? null : { [O.toneOn]: +!!t };
 }
 //#endregion
 //#region src/model.ts
-var I = (e) => e < 0 ? 0 : e > 1 ? 1 : e;
-function ie(e, t, n) {
-	let r = I((n - e) / (t - e));
+var L = (e) => e < 0 ? 0 : e > 1 ? 1 : e;
+function R(e, t, n) {
+	let r = L((n - e) / (t - e));
 	return r * r * (3 - 2 * r);
 }
-function L(e) {
-	let t = I(e);
+function z(e) {
+	let t = L(e);
 	return t < .0031308 ? t * 12.92 : 1.055 * t ** (1 / 2.4) - .055;
 }
-function ae(e) {
+function re(e) {
 	return e < .04045 ? e / 12.92 : ((e + .055) / 1.055) ** 2.4;
 }
-var R = (e, t) => e - t * Math.floor(e / t);
-function oe(e) {
+var ie = (e, t) => e - t * Math.floor(e / t);
+function ae(e) {
 	let [t, n, r] = e, i = Math.max(t, n, r) - Math.min(t, n, r);
 	if (i < 1e-6) return 0;
 	let a;
-	return a = t >= n && t >= r ? R((n - r) / i, 6) : n >= r ? (r - t) / i + 2 : (t - n) / i + 4, a * 60;
+	return a = t >= n && t >= r ? ie((n - r) / i, 6) : n >= r ? (r - t) / i + 2 : (t - n) / i + 4, a * 60;
 }
-function se(e) {
+function oe(e) {
 	let t = Math.max(e[0], e[1], e[2]);
 	if (t <= 1e-6) return {
 		hue: 0,
@@ -370,15 +368,15 @@ function se(e) {
 		0,
 		1,
 		2
-	].map((n) => L(Math.max(e[n], 0) / t)), r = 1 - Math.min(n[0], n[1], n[2]);
+	].map((n) => z(Math.max(e[n], 0) / t)), r = 1 - Math.min(n[0], n[1], n[2]);
 	return {
-		hue: oe(n),
+		hue: ae(n),
 		sat: r,
-		chroma: ie(0, .5, r)
+		chroma: R(0, .5, r)
 	};
 }
-function ce(e, t) {
-	let n = R(e - i[t] + 540, 360) - 180, r = a[t], s = o[t], c;
+function se(e, t) {
+	let n = ie(e - i[t] + 540, 360) - 180, r = a[t], s = o[t], c;
 	if (n <= 0) {
 		if (n <= -r) return 0;
 		c = (n + r) / r;
@@ -388,12 +386,12 @@ function ce(e, t) {
 	}
 	return c * c * (3 - 2 * c);
 }
-function le(e) {
+function ce(e) {
 	let r = (t[e.response] ?? t[0]).weights ?? [
 		e.mixR / 100,
 		e.mixG / 100,
 		e.mixB / 100
-	], i = (n[e.filterType] ?? n[0]).transmission, a = I(e.filterStrength / 100), o = [
+	], i = (n[e.filterType] ?? n[0]).transmission, a = L(e.filterStrength / 100), o = [
 		r[0] * (1 + (i[0] - 1) * a),
 		r[1] * (1 + (i[1] - 1) * a),
 		r[2] * (1 + (i[2] - 1) * a)
@@ -406,20 +404,20 @@ function le(e) {
 }
 //#endregion
 //#region src/frame.ts
-var z = Float64Array.from({ length: 256 }, (e, t) => ae(t / 255));
-function ue(e, t) {
+var B = Float64Array.from({ length: 256 }, (e, t) => re(t / 255));
+function le(e, t) {
 	let n = t * 4;
 	return [
-		z[e.data[n]],
-		z[e.data[n + 1]],
-		z[e.data[n + 2]]
+		B[e.data[n]],
+		B[e.data[n + 1]],
+		B[e.data[n + 2]]
 	];
 }
-function de(e, t, n) {
+function ue(e, t, n) {
 	if (!(t >= 0 && t <= 1 && n >= 0 && n <= 1)) return null;
 	let { width: r, height: i } = e, a = Math.min(r - 1, Math.floor(t * r)), o = Math.min(i - 1, Math.floor(n * i)), s = 0, c = 0, l = 0, u = 0;
 	for (let t = Math.max(0, o - 2); t <= Math.min(i - 1, o + 2); t++) for (let n = Math.max(0, a - 2); n <= Math.min(r - 1, a + 2); n++) {
-		let i = ue(e, t * r + n);
+		let i = le(e, t * r + n);
 		s += i[0], c += i[1], l += i[2], u++;
 	}
 	return [
@@ -430,8 +428,8 @@ function de(e, t, n) {
 }
 //#endregion
 //#region src/auto.ts
-var B = .05, fe = .02, pe = 3, me = 10;
-function he(e) {
+var V = .05, de = .02, fe = 3, pe = 10;
+function me(e) {
 	let t = e >>> 0;
 	return () => {
 		t = t + 1831565813 >>> 0;
@@ -439,19 +437,19 @@ function he(e) {
 		return e = Math.imul(e ^ e >>> 15, e | 1), e ^= e + Math.imul(e ^ e >>> 7, e | 61), ((e ^ e >>> 14) >>> 0) / 4294967296;
 	};
 }
-function ge(e, t, n = 24301) {
-	let { data: r, width: i, height: a } = e, o = i * a, s = le(t), c = new Float64Array(o), l = new Float64Array(o), u = new Float64Array(o * 8);
+function he(e, t, n = 24301) {
+	let { data: r, width: i, height: a } = e, o = i * a, s = ce(t), c = new Float64Array(o), l = new Float64Array(o), u = new Float64Array(o * 8);
 	for (let t = 0; t < o; t++) {
-		let n = ue(e, t);
+		let n = le(e, t);
 		c[t] = Math.max(s[0] * n[0] + s[1] * n[1] + s[2] * n[2], 0);
-		let r = se(n);
+		let r = oe(n);
 		l[t] = r.chroma;
-		for (let e = 0; e < 8; e++) u[t * 8 + e] = ce(r.hue, e);
+		for (let e = 0; e < 8; e++) u[t * 8 + e] = se(r.hue, e);
 	}
 	let d = [], f = [], p = (e, t) => {
 		let n = Math.hypot(r[e * 4] - r[t * 4], r[e * 4 + 1] - r[t * 4 + 1], r[e * 4 + 2] - r[t * 4 + 2]) / 255 / Math.SQRT2;
 		n < .05 || (d.push(e, t), f.push(n));
-	}, m = he(n), h = Int32Array.from({ length: o }, (e, t) => t);
+	}, m = me(n), h = Int32Array.from({ length: o }, (e, t) => t);
 	for (let e = o - 1; e > 0; e--) {
 		let t = Math.floor(m() * (e + 1)), n = h[e];
 		h[e] = h[t], h[t] = n;
@@ -469,24 +467,24 @@ function ge(e, t, n = 24301) {
 		delta: Float64Array.from(f)
 	};
 }
-function _e(e, t) {
+function ge(e, t) {
 	let n = e.base.length, r = new Float64Array(n);
 	for (let i = 0; i < n; i++) {
 		let n = 0;
 		for (let r = 0; r < 8; r++) n += t[r] / 100 * e.weights[i * 8 + r];
-		r[i] = L(e.base[i] * 2 ** (2 * e.chroma[i] * n));
+		r[i] = z(e.base[i] * 2 ** (2 * e.chroma[i] * n));
 	}
 	let i = e.delta.length, a = 0;
 	for (let t = 0; t < i; t++) {
-		let n = r[e.pairs[2 * t]] - r[e.pairs[2 * t + 1]], i = e.delta[t], o = -((n + i) ** 2) / (B * B), s = -((n - i) ** 2) / (B * B);
+		let n = r[e.pairs[2 * t]] - r[e.pairs[2 * t + 1]], i = e.delta[t], o = -((n + i) ** 2) / (V * V), s = -((n - i) ** 2) / (V * V);
 		a += Math.max(o, s) + Math.log1p(Math.exp(-Math.abs(o - s)));
 	}
 	let o = 0;
 	for (let e of t) o += (e / 100) ** 2;
-	return (i > 0 ? a / i : 0) - fe * o;
+	return (i > 0 ? a / i : 0) - de * o;
 }
-function ve(e, t) {
-	let n = ge(e, t), r = [
+function _e(e, t) {
+	let n = he(e, t), r = [
 		0,
 		0,
 		0,
@@ -495,14 +493,14 @@ function ve(e, t) {
 		0,
 		0,
 		0
-	], i = _e(n, r);
-	for (let e = 0; e < pe; e++) for (let e = 0; e < 8; e++) {
+	], i = ge(n, r);
+	for (let e = 0; e < fe; e++) for (let e = 0; e < 8; e++) {
 		let t = r[e];
-		for (let a = -100; a <= 100; a += me) {
+		for (let a = -100; a <= 100; a += pe) {
 			if (a === r[e]) continue;
 			let o = r.slice();
 			o[e] = a;
-			let s = _e(n, o);
+			let s = ge(n, o);
 			(s > i + 1e-12 || Math.abs(s - i) <= 1e-12 && Math.abs(a) < Math.abs(t)) && (i = s, t = a);
 		}
 		r[e] = t;
@@ -511,56 +509,56 @@ function ve(e, t) {
 }
 //#endregion
 //#region src/runtime.ts
-var V = null;
-function ye(e) {
-	V = e;
+var H = null;
+function ve(e) {
+	H = e;
 }
-function H() {
-	if (!V) throw Error("[black-and-white] api() called before activate()");
-	return V;
+function U() {
+	if (!H) throw Error("[black-and-white] api() called before activate()");
+	return H;
 }
-function U(e, t, ...n) {
-	return H().react.createElement(e, t, ...n);
+function W(e, t, ...n) {
+	return U().react.createElement(e, t, ...n);
 }
 //#endregion
 //#region src/sample.ts
-var W = null;
-function be(e, t) {
+var G = null;
+function ye(e, t) {
 	let { width: n, height: r } = e;
 	if (n < 2 || r < 2) return null;
 	let i = Math.min(1, t / Math.max(n, r)), a = Math.max(1, Math.round(n * i)), o = Math.max(1, Math.round(r * i));
-	W ||= new OffscreenCanvas(a, o), W.width !== a && (W.width = a), W.height !== o && (W.height = o);
-	let s = W.getContext("2d", { willReadFrequently: !0 });
+	G ||= new OffscreenCanvas(a, o), G.width !== a && (G.width = a), G.height !== o && (G.height = o);
+	let s = G.getContext("2d", { willReadFrequently: !0 });
 	return s ? (s.drawImage(e, 0, 0, a, o), {
 		data: s.getImageData(0, 0, a, o).data,
 		width: a,
 		height: o
 	}) : null;
 }
-function xe(e) {
+function be(e) {
 	return {
 		...e,
 		[O.convertOn]: 0,
 		[O.toneOn]: 0
 	};
 }
-function Se() {
-	let e = H();
+function xe() {
+	let e = U();
 	return {
 		develop: () => e.stores.useDevelopStore.getState(),
 		render: (t, n, r) => e.develop.renderPhotoFrame(t, n, r),
-		readback: be
+		readback: ye
 	};
 }
-function Ce() {
-	let e = H();
+function Se() {
+	let e = U();
 	return {
 		develop: () => e.stores.useDevelopStore.getState(),
 		capture: (t, n) => e.develop.captureFrame(t, { paramBag: n }),
-		readback: be
+		readback: ye
 	};
 }
-async function we(e, t = Ce()) {
+async function Ce(e, t = Se()) {
 	let n = t.develop();
 	if (!n.photoId) return null;
 	let r = await t.capture(n.previewParams ?? n.params, {
@@ -578,10 +576,10 @@ async function we(e, t = Ce()) {
 		r.close();
 	}
 }
-async function Te(e, t = Se()) {
+async function we(e, t = xe()) {
 	let n = t.develop();
 	if (!n.photoId) return null;
-	let r = await t.render(n.photoId, n.previewParams ?? n.params, xe(n.paramBag));
+	let r = await t.render(n.photoId, n.previewParams ?? n.params, be(n.paramBag));
 	if (!r) return null;
 	try {
 		return t.readback(r, e);
@@ -591,42 +589,48 @@ async function Te(e, t = Se()) {
 }
 //#endregion
 //#region src/actions.ts
-var G = "Black & White", K = "Colour";
-function Ee() {
-	return H().navigation.current() === "develop";
+var K = "Black & White", q = "Colour";
+function Te() {
+	return U().navigation.current() === "develop";
 }
-function De() {
+function Ee() {
 	return {
-		develop: H().stores.useDevelopStore,
-		inDevelop: Ee
+		develop: U().stores.useDevelopStore,
+		inDevelop: Te
 	};
 }
-function Oe(e = De()) {
+function De(e = Ee()) {
 	if (!e.inDevelop()) return;
 	let t = e.develop.getState();
 	if (!t.photoId) return;
 	let n = !F(t.paramBag);
-	t.setDynParams(M(n)), t.commitEdit(n ? G : K);
+	t.setDynParams(M(n)), t.commitEdit(n ? K : q);
 }
-function ke() {
-	let e = H(), t = e.stores.useCatalogStore;
+function Oe() {
+	let e = U(), t = e.stores.useCatalogStore, n = (e) => t.getState().photos.find((t) => t.id === e);
 	return {
 		develop: e.stores.useDevelopStore,
-		asShot: (e) => t.getState().photos.find((t) => t.id === e)?.exif.colorTemperature,
+		asShot: (e) => n(e)?.exif.colorTemperature,
 		restoreId: t.getState().activePhotoId ?? e.stores.useDevelopStore.getState().photoId,
-		inDevelop: Ee,
-		warn: (e) => console.warn(e),
+		inDevelop: Te,
+		photoName: (e) => n(e)?.filename ?? e,
+		warn: (t) => {
+			e.ui.notify({
+				message: t,
+				tone: "warning"
+			});
+		},
 		yieldToUi: () => new Promise((e) => setTimeout(e, 0))
 	};
 }
-var q = !1;
-async function Ae(e, t, n) {
+var J = !1;
+async function ke(e, t, n) {
 	let r = [], i = [];
-	if (q) return n.warn("[black-and-white] A conversion is already running."), {
+	if (J) return n.warn("A conversion is already running."), {
 		converted: r,
 		failed: i
 	};
-	q = !0;
+	J = !0;
 	try {
 		let a = n.develop.getState().photoId, o = !0, s = n.inDevelop();
 		try {
@@ -643,7 +647,7 @@ async function Ae(e, t, n) {
 						o = !1;
 						break;
 					}
-					a = c, F(e.paramBag) !== t && (e.setDynParams(M(t)), await e.commitEdit(t ? G : K), r.push(c));
+					a = c, F(e.paramBag) !== t && (e.setDynParams(M(t)), await e.commitEdit(t ? K : q), r.push(c));
 				} catch {
 					i.push(c);
 				}
@@ -657,21 +661,21 @@ async function Ae(e, t, n) {
 			}
 		}
 	} finally {
-		q = !1;
+		J = !1;
 	}
-	return i.length > 0 && n.warn(`[black-and-white] ${i.length} photo(s) could not be converted: ${i.join(", ")}`), {
+	return i.length > 0 && n.warn(`${i.length} photo(s) couldn't be converted: ${i.map((e) => n.photoName(e)).join(", ")}`), {
 		converted: r,
 		failed: i
 	};
 }
-var je = (e) => (t) => t.length > 1 ? `${e} (${t.length})` : e;
-function Me() {
+var Ae = (e) => (t) => t.length > 1 ? `${e} (${t.length})` : e;
+function je() {
 	return {
-		develop: H().stores.useDevelopStore,
-		render: () => Te(64)
+		develop: U().stores.useDevelopStore,
+		render: () => we(64)
 	};
 }
-async function Ne(e = Me()) {
+async function Me(e = je()) {
 	let t = e.develop.getState().photoId;
 	if (!t) return !1;
 	let n;
@@ -682,110 +686,153 @@ async function Ne(e = Me()) {
 	}
 	if (!n) return !1;
 	let r = e.develop.getState();
-	return r.photoId === t && (r.setDynParams(N({ bands: ve(n, j(r.paramBag)) })), await r.commitEdit("Black & White Auto"), !0);
+	return r.photoId === t && (r.setDynParams(N({ bands: _e(n, j(r.paramBag)) })), await r.commitEdit("Black & White Auto"), !0);
+}
+//#endregion
+//#region src/prefs.ts
+var Ne = "balanceDirection", Pe = "shadows", Fe = {
+	title: "Black & White",
+	keywords: [
+		"split toning",
+		"balance",
+		"toning"
+	],
+	fields: [{
+		key: Ne,
+		label: "Split-toning Balance",
+		hint: "Which colour moving Balance to the right spreads across more of the tones. Only the slider's direction changes; edits keep their look.",
+		type: "select",
+		default: Pe,
+		options: [{
+			value: "shadows",
+			label: "Right favours Shadows"
+		}, {
+			value: "highlights",
+			label: "Right favours Highlights"
+		}]
+	}]
+};
+function Ie(e) {
+	return e === "shadows" || e === "highlights" ? e : null;
+}
+function Le() {
+	return Ie(U().settings.get("balanceDirection", "shadows")) ?? "shadows";
+}
+function Re(e) {
+	return e === "shadows" ? "Right spreads the Shadows colour into lighter tones; left spreads the Highlights colour into darker tones" : "Right spreads the Highlights colour into darker tones; left spreads the Shadows colour into lighter tones";
 }
 //#endregion
 //#region src/store.ts
-var J = null;
-function Pe() {
-	J = H().stores.create((e) => ({
+var Y = null;
+function ze() {
+	Y = U().stores.create((e) => ({
 		target: !1,
 		auto: "idle",
+		balanceDirection: Pe,
 		setTarget: (t) => e({ target: t }),
-		setAuto: (t) => e({ auto: t })
+		setAuto: (t) => e({ auto: t }),
+		setBalanceDirection: (t) => e({ balanceDirection: t })
 	}));
 }
-function Y() {
-	if (!J) throw Error("[black-and-white] store() called before activate()");
-	return J;
+function X() {
+	if (!Y) throw Error("[black-and-white] store() called before activate()");
+	return Y;
 }
 //#endregion
 //#region src/Panel.ts
-var Fe = { padding: "6px 8px 8px" }, Ie = {
-	fontSize: 11,
-	color: "var(--color-text-secondary)",
-	whiteSpace: "nowrap"
-}, Le = {
-	flex: "1 1 auto",
-	minWidth: 0
-}, Re = 2e3, X = "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)";
-function ze(e) {
+var Be = "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)";
+function Ve(e) {
 	return e ? `Press ${e} or choose Black & White.` : "Choose Black & White to convert this photo.";
 }
-var Be = "Choose Black & White to convert inside this mask.";
-function Ve(e) {
-	let [t, n, r] = le(e);
+var He = "Choose Black & White to convert inside this mask.";
+function Ue(e) {
+	let [t, n, r] = ce(e);
 	return `Normalized: R ${t.toFixed(2)} · G ${n.toFixed(2)} · B ${r.toFixed(2)}`;
 }
-async function He(e = Ne) {
-	Y().getState().setAuto("busy");
+async function We(e = Me) {
+	X().getState().setAuto("busy");
 	let t = !1;
 	try {
 		t = await e();
 	} catch (e) {
 		console.warn("[black-and-white] Auto failed:", e);
 	} finally {
-		Y().getState().setAuto(t ? "idle" : "failed");
+		X().getState().setAuto("idle");
 	}
-	t || setTimeout(() => {
-		Y().getState().auto === "failed" && Y().getState().setAuto("idle");
-	}, Re);
+	t || U().ui.notify({
+		message: "Auto couldn't read the photo",
+		tone: "warning"
+	});
 }
-function Ue() {
-	let { Slider: e } = H().components, { Button: i, Select: a, SegmentedControl: o, Section: c, Row: l, Stack: u, ColourField: d } = H().ui, f = H().develop.useParamScope(), p = f.maskId !== null, m = H().stores.useDevelopStore((e) => e.photoId), h = Y()((e) => e.target), g = Y()((e) => e.auto), _ = j(f.getParams()), v = () => j(f.getParams()), y = (e) => f.setParams(e), b = (e) => f.commit(`Black & White ${e}`), x = (t, n, r, i, a) => U(e, {
-		key: n,
-		label: t,
-		value: _[n],
-		min: r,
-		max: i,
-		step: 1,
-		defaultValue: te[n],
-		trackBackground: a,
-		onChange: (e) => y(P(n, e)),
-		onCommit: () => b(t.toLowerCase())
-	}), S = { paramBag: M(!1) }, C = (e, t, n) => U(d, {
+function Ge() {
+	let { Slider: e, AutoButton: i, PickerIcon: a } = U().components, { Button: o, Select: c, SegmentedControl: l, Section: u, Row: d, Stack: f, ColourField: p } = U().ui, m = U().develop.useParamScope(), h = m.maskId !== null, g = U().stores.useDevelopStore((e) => e.photoId), _ = X()((e) => e.target), v = X()((e) => e.auto), y = X()((e) => e.balanceDirection), b = j(m.getParams()), x = () => j(m.getParams()), S = (e) => m.setParams(e), C = (e) => m.commit(`Black & White ${e}`), w = (t, n, r, i, { track: a, history: o = t.toLowerCase(), title: s, reversed: c = !1 } = {}) => {
+		let l = (e) => (c ? -e : e) || 0;
+		return W(e, {
+			key: n,
+			label: t,
+			value: l(b[n]),
+			min: r,
+			max: i,
+			step: 1,
+			defaultValue: l(te[n]),
+			trackBackground: a,
+			title: s,
+			onChange: (e) => S(P(n, l(e))),
+			onCommit: () => C(o)
+		});
+	}, T = (e, t, n) => n && W("div", {
+		key: e,
+		role: "group",
+		"aria-label": t
+	}, n), E = { paramBag: M(!1) }, D = (e, t, n) => W(p, {
 		key: `colour-${t}`,
 		label: e,
-		hue: _[t],
-		...n ? { saturation: _[n] } : {},
-		pick: S,
+		hue: b[t],
+		...n ? { saturation: b[n] } : {},
+		pick: E,
 		title: n ? `Choose the ${e.toLowerCase()} colour, or pick it from the photo` : "Choose the colour to keep, or pick it from the photo",
-		onChange: (e) => y({
+		onChange: (e) => S({
 			...P(t, e.hue),
 			...n && e.saturation !== void 0 ? P(n, e.saturation) : {}
 		}),
-		onCommit: () => b(n ? `${e.toLowerCase()} colour` : "hue")
-	}), w = (t, n) => U(e, {
+		onCommit: () => C(n ? `${e.toLowerCase()} colour` : "hue")
+	}), O = (e, t, n, r) => {
+		let i = t.toLowerCase();
+		return T(e, t, W(f, { gap: 2 }, D(t, n, r), w("Hue", n, 0, 360, {
+			track: Be,
+			history: `${i} hue`
+		}), w("Saturation", r, 0, 100, { history: `${i} saturation` })));
+	}, k = (t, n) => W(e, {
 		key: `band${n}`,
 		label: t,
-		value: _.bands[n],
+		value: b.bands[n],
 		min: -100,
 		max: 100,
 		step: 1,
 		defaultValue: 0,
 		onChange: (e) => {
-			let t = [...v().bands];
-			t[n] = e, y(N({ bands: t }));
+			let t = [...x().bands];
+			t[n] = e, S(N({ bands: t }));
 		},
-		onCommit: () => b(`${t.toLowerCase()} mix`)
-	}), T = (e, t, n) => U(l, {
+		onCommit: () => C(`${t.toLowerCase()} mix`)
+	}), A = (e, t, n, r) => W(c, {
 		key: t,
-		gap: 6
-	}, U("span", { style: Ie }, e), U("div", { style: Le }, U(a, {
-		value: String(_[t]),
+		value: String(b[t]),
 		ariaLabel: e,
-		options: n.map((e, t) => ({
+		title: n,
+		options: r.map((e, t) => ({
 			value: String(t),
 			label: e.label
 		})),
 		onChange: (n) => {
-			y(P(t, Number(n))), b(e.toLowerCase());
+			let i = Number(n);
+			i !== x()[t] && (S(P(t, i)), C(`${e.toLowerCase()}: ${r[i]?.label ?? n}`));
 		}
-	}))), E = (e) => {
-		e !== v().on && (y(M(e)), f.commit(e ? G : K));
-	}, D = U(o, {
+	}), ne = (e) => {
+		e !== x().on && (S(M(e)), m.commit(e ? K : q));
+	}, F = W(l, {
 		key: "treatment",
-		value: _.on ? "bw" : "colour",
+		value: b.on ? "bw" : "colour",
 		size: "sm",
 		options: [{
 			value: "colour",
@@ -793,87 +840,100 @@ function Ue() {
 		}, {
 			value: "bw",
 			label: "Black & White",
-			title: p ? Be : ze(H().keybindings.getBinding(ee))
+			title: h ? He : Ve(U().keybindings.getBinding(ee))
 		}],
-		onChange: (e) => E(e === "bw")
-	});
-	if (!_.on) return U(u, {
+		onChange: (e) => ne(e === "bw")
+	}), I = h ? void 0 : { padding: 12 };
+	if (!b.on) return W(f, {
 		gap: 6,
-		style: Fe
-	}, D);
-	let O = _.response === 6, k = p ? null : U(l, { gap: 4 }, U(i, {
+		style: I
+	}, F);
+	let L = b.response === 6, R = L ? Ue(b) : void 0, z = h ? null : W(d, {
+		key: "tools",
+		justify: "space-between",
+		align: "flex-start"
+	}, W(o, {
 		size: "sm",
-		disabled: !m || g === "busy",
-		title: "Set the eight colours so the photo's colour contrast survives in grey",
-		onClick: () => void He()
-	}, g === "failed" ? "Couldn't read the photo" : "Auto"), U(i, {
-		size: "sm",
-		active: h,
-		disabled: !m,
+		active: _,
+		"aria-pressed": _,
+		disabled: !g,
 		title: "Drag up or down over a colour in the photo to lighten or darken it (Esc ends)",
-		onClick: () => Y().getState().setTarget(!h)
-	}, "Target"));
-	return U(u, {
-		gap: 8,
-		style: Fe
-	}, D, U(c, {
-		key: "conversion",
-		title: "Conversion"
-	}, U(u, { gap: 4 }, T("Response", "response", t), O ? U("div", {
-		key: "weights",
-		title: Ve(_)
-	}, U(u, { gap: 4 }, x("Red", "mixR", -200, 200), x("Green", "mixG", -200, 200), x("Blue", "mixB", -200, 200))) : null, T("Filter", "filterType", n), _.filterType === 0 ? null : x("Strength", "filterStrength", 0, 100))), U(c, {
+		onClick: () => X().getState().setTarget(!_)
+	}, W(a, {}), "Target"), W(i, {
+		disabled: !g || v === "busy",
+		title: "Set the eight colours so the photo's colour contrast survives in grey",
+		onClick: () => void We()
+	}));
+	return W(f, {
+		gap: 6,
+		style: I
+	}, F, W(u, {
+		key: "response",
+		title: "Response"
+	}, W(f, { gap: 4 }, A("Response", "response", "How the film turns each colour into grey", t), L ? T("weights", "Custom response", W(f, { gap: 2 }, w("Red", "mixR", -200, 200, { title: R }), w("Green", "mixG", -200, 200, { title: R }), w("Blue", "mixB", -200, 200, { title: R }))) : null)), W(u, {
+		key: "filter",
+		title: "Filter"
+	}, W(f, { gap: 4 }, A("Filter", "filterType", "A coloured filter over the lens: it lightens its own colour and darkens the opposite", n), b.filterType === 0 ? null : T("strength", "Filter", w("Strength", "filterStrength", 0, 100, { history: "filter strength" })))), W(u, {
 		key: "mix",
-		title: "Mix",
-		right: k
-	}, U(u, { gap: 1 }, ...r.map((e, t) => w(e, t)))), U(c, {
+		title: "Mix"
+	}, W(f, { gap: 4 }, z, T("bands", "Mix", W(f, { gap: 2 }, ...r.map((e, t) => k(e, t)))))), W(u, {
 		key: "keep",
 		title: "Selective colour"
-	}, U(u, { gap: 1 }, C("Colour", "keepHue"), x("Hue", "keepHue", 0, 360, X), x("Range", "keepRange", 5, 90), x("Amount", "keepAmount", 0, 100))), U(c, {
+	}, T("keep", "Selective colour", W(f, { gap: 2 }, D("Colour", "keepHue"), w("Hue", "keepHue", 0, 360, { track: Be }), w("Range", "keepRange", 5, 90), w("Amount", "keepAmount", 0, 100)))), W(u, {
 		key: "toning",
 		title: "Toning"
-	}, U(u, { gap: 4 }, T("Toner", "toner", s), _.toner === 0 ? null : x("Strength", "tonerStrength", 0, 100), C("Highlights", "hiHue", "hiSat"), x("Highlights hue", "hiHue", 0, 360, X), x("Highlights saturation", "hiSat", 0, 100), C("Shadows", "shHue", "shSat"), x("Shadows hue", "shHue", 0, 360, X), x("Shadows saturation", "shSat", 0, 100), x("Balance", "balance", -100, 100), C("Paper", "paperHue", "paperSat"), x("Paper hue", "paperHue", 0, 360, X), x("Paper saturation", "paperSat", 0, 100))));
+	}, W(f, { gap: 4 }, A("Toner", "toner", "A toner recipe that tints the print by tone", s), b.toner === 0 ? null : T("strength", "Toner", w("Strength", "tonerStrength", 0, 100, { history: "toner strength" })), O("hi", "Highlights", "hiHue", "hiSat"), O("sh", "Shadows", "shHue", "shSat"), w("Balance", "balance", -100, 100, {
+		title: Re(y),
+		reversed: y === "highlights"
+	}), O("paper", "Paper", "paperHue", "paperSat"))));
 }
 //#endregion
 //#region src/glsl.ts
-var Z = (e) => e.map(d).join(", "), We = "float bwHue(vec3 e) {\n  float mx = max(e.r, max(e.g, e.b));\n  float d = mx - min(e.r, min(e.g, e.b));\n  if (d < 1e-6) return 0.0;\n  float h;\n  if (e.r >= e.g && e.r >= e.b) h = mod((e.g - e.b) / d, 6.0);\n  else if (e.g >= e.b) h = (e.b - e.r) / d + 2.0;\n  else h = (e.r - e.g) / d + 4.0;\n  return h * 60.0;\n}", Ge = "vec2 bwHueChroma(vec3 rgb) {\n  float m = max(rgb.r, max(rgb.g, rgb.b));\n  if (m <= 1e-6) return vec2(0.0);\n  vec3 e = linearToSrgb(max(rgb, vec3(0.0)) / m);\n  float sat = 1.0 - min(e.r, min(e.g, e.b));\n  return vec2(bwHue(e), smoothstep(0.0, 0.5, sat));\n}", Ke = "float bwBandWeight(float hue, float centre, float dPrev, float dNext) {\n  float d = mod(hue - centre + 540.0, 360.0) - 180.0;\n  float t;\n  if (d <= 0.0) {\n    if (d <= -dPrev) return 0.0;\n    t = (d + dPrev) / dPrev;\n  } else {\n    if (d >= dNext) return 0.0;\n    t = 1.0 - d / dNext;\n  }\n  return t * t * (3.0 - 2.0 * t);\n}", qe = `float bwMixAmount(float hue, vec4 lo, vec4 hi) {
-  const float CENTRE[8] = float[8](${Z(i)});
-  const float PREV[8] = float[8](${Z(a)});
-  const float NEXT[8] = float[8](${Z(o)});
+var Ke = "float bwHue(vec3 e) {\n  float mx = max(e.r, max(e.g, e.b));\n  float d = mx - min(e.r, min(e.g, e.b));\n  if (d < 1e-6) return 0.0;\n  float h;\n  if (e.r >= e.g && e.r >= e.b) h = mod((e.g - e.b) / d, 6.0);\n  else if (e.g >= e.b) h = (e.b - e.r) / d + 2.0;\n  else h = (e.r - e.g) / d + 4.0;\n  return h * 60.0;\n}", qe = "vec2 bwHueChroma(vec3 rgb) {\n  float m = max(rgb.r, max(rgb.g, rgb.b));\n  if (m <= 1e-6) return vec2(0.0);\n  vec3 e = linearToSrgb(max(rgb, vec3(0.0)) / m);\n  float sat = 1.0 - min(e.r, min(e.g, e.b));\n  return vec2(bwHue(e), smoothstep(0.0, 0.5, sat));\n}", Je = "float bwBandWeight(float hue, float centre, float dPrev, float dNext) {\n  float d = mod(hue - centre + 540.0, 360.0) - 180.0;\n  float t;\n  if (d <= 0.0) {\n    if (d <= -dPrev) return 0.0;\n    t = (d + dPrev) / dPrev;\n  } else {\n    if (d >= dNext) return 0.0;\n    t = 1.0 - d / dNext;\n  }\n  return t * t * (3.0 - 2.0 * t);\n}", Ye = [
+	"lo.x",
+	"lo.y",
+	"lo.z",
+	"lo.w",
+	"hi.x",
+	"hi.y",
+	"hi.z",
+	"hi.w"
+];
+function Xe() {
+	return `float bwMixAmount(float hue, vec4 lo, vec4 hi) {
   float a = 0.0;
-  for (int i = 0; i < 8; i++) {
-    float amount = i < 4 ? lo[i] : hi[i - 4];
-    a += (amount / 100.0) * bwBandWeight(hue, CENTRE[i], PREV[i], NEXT[i]);
-  }
+${Ye.map((e, t) => `  a += (${e} / 100.0) * bwBandWeight(hue, ${d(i[t])}, ${d(a[t])}, ${d(o[t])});`).join("\n")}
   return a;
-}`, Je = "float bwHueWindow(float hue, float centre, float halfWidth) {\n  float d = abs(mod(hue - centre + 540.0, 360.0) - 180.0);\n  if (d >= halfWidth) return 0.0;\n  float t = 1.0 - d / halfWidth;\n  return t * t * (3.0 - 2.0 * t);\n}";
-function Ye() {
+}`;
+}
+var Ze = "float bwHueWindow(float hue, float centre, float halfWidth) {\n  float d = abs(mod(hue - centre + 540.0, 360.0) - 180.0);\n  if (d >= halfWidth) return 0.0;\n  float t = 1.0 - d / halfWidth;\n  return t * t * (3.0 - 2.0 * t);\n}";
+function Qe() {
 	return `vec3 bwResponse(int id, vec3 custom) {
 ${t.flatMap((e, t) => e.weights ? [`  if (id == ${t}) return ${f(e.weights)};`] : []).join("\n")}
   if (id == 6) return custom;
   return ${f(e)};
 }`;
 }
-function Xe() {
+function $e() {
 	return `vec3 bwFilter(int id) {
 ${n.slice(1).map((e, t) => `  if (id == ${t + 1}) return ${f(e.transmission)};`).join("\n")}
   return vec3(1.0);
 }`;
 }
-var Ze = `vec3 bwWeights(int responseId, vec3 custom, int filterId, float strength) {
+var et = `vec3 bwWeights(int responseId, vec3 custom, int filterId, float strength) {
   float s = clamp(strength / 100.0, 0.0, 1.0);
   vec3 v = bwResponse(responseId, custom) * (vec3(1.0) + (bwFilter(filterId) - vec3(1.0)) * s);
   return v / max(v.r + v.g + v.b, ${d(u)});
-}`, Qe = [
-	We,
-	Ge,
+}`, tt = [
 	Ke,
 	qe,
 	Je,
-	Ye(),
 	Xe(),
-	Ze
-].join("\n\n"), $e = `if (on > 0.5) {
+	Ze,
+	Qe(),
+	$e(),
+	et
+].join("\n\n"), nt = `if (on > 0.5) {
   vec3 bwW = bwWeights(response, vec3(mixR, mixG, mixB) / 100.0, filterType, filterStrength);
   vec2 bwHc = bwHueChroma(lin);
   float bwY = max(dot(bwW, lin), 0.0);
@@ -882,8 +942,8 @@ var Ze = `vec3 bwWeights(int responseId, vec3 custom, int filterId, float streng
   float bwL = luma(lin);
   vec3 bwColoured = bwL > 1e-6 ? lin * (bwY / bwL) : vec3(bwY);
   lin = vec3(bwY) * (1.0 - bwKeep) + bwColoured * bwKeep;
-}`, et = "vec3 bwHueRgb(float hue) {\n  return clamp(abs(mod(hue / 60.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);\n}", tt = "vec3 bwTintDir(float hue) {\n  vec3 h = bwHueRgb(hue);\n  vec3 d = h - vec3(luma(h));\n  return d / max(abs(d.r), max(abs(d.g), abs(d.b)));\n}";
-function nt() {
+}`, rt = "vec3 bwHueRgb(float hue) {\n  return clamp(abs(mod(hue / 60.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);\n}", it = "vec3 bwTintDir(float hue) {\n  vec3 h = bwHueRgb(hue);\n  vec3 d = h - vec3(luma(h));\n  return d / max(abs(d.r), max(abs(d.g), abs(d.b)));\n}";
+function at() {
 	return `vec2 bwTonerNode(int id, int k) {
 ${s.slice(1).map((e, t) => {
 		let [n, r, i, a] = e.nodes.map(([e, t]) => `vec2(${d(e)}, ${d(t)})`);
@@ -892,7 +952,7 @@ ${s.slice(1).map((e, t) => {
   return vec2(0.0);
 }`;
 }
-var rt = `vec3 bwRecipeTint(int id, float lum) {
+var ot = `vec3 bwRecipeTint(int id, float lum) {
   float x = clamp(lum, 0.0, 1.0) * 3.0;
   int k = int(min(floor(x), 2.0));
   float f = x - float(k);
@@ -901,13 +961,13 @@ var rt = `vec3 bwRecipeTint(int id, float lum) {
   vec3 ta = bwTintDir(a.x) * (a.y * ${d(c)});
   vec3 tb = bwTintDir(b.x) * (b.y * ${d(c)});
   return ta * (1.0 - f) + tb * f;
-}`, it = [
-	et,
-	tt,
-	nt(),
+}`, st = [
 	rt,
+	it,
+	at(),
+	ot,
 	"float bwGamutAlpha(vec3 base, vec3 tint) {\n  float a = 1.0;\n  for (int i = 0; i < 3; i++) {\n    if (tint[i] > 0.0) a = min(a, (1.0 - base[i]) / tint[i]);\n    else if (tint[i] < 0.0) a = min(a, base[i] / -tint[i]);\n  }\n  return max(a, 0.0);\n}"
-].join("\n\n"), at = `if (on > 0.5 && (${T.map((e) => `${e.key} != ${e.type === "int" ? "0" : d(0)}`).join(" || ")})) {
+].join("\n\n"), ct = `if (on > 0.5 && (${T.map((e) => `${e.key} != ${e.type === "int" ? "0" : d(0)}`).join(" || ")})) {
   c = clamp(c, 0.0, 1.0);
   float bwL = luma(c);
   float bwPivot = 0.5 + (0.4 * balance) / 100.0;
@@ -924,7 +984,7 @@ var rt = `vec3 bwRecipeTint(int id, float lum) {
 }`;
 //#endregion
 //#region src/stages.ts
-function ot(e) {
+function lt(e) {
 	return E.filter((t) => t.stage === e).map((e) => ({
 		key: e.key,
 		glslType: e.type,
@@ -937,51 +997,53 @@ function ot(e) {
 		label: e.label
 	}));
 }
-function st() {
+function ut() {
 	return {
 		id: m,
 		name: "Black & White",
 		phase: "scene-linear",
 		priority: 900,
-		glsl: $e,
-		helpers: Qe,
-		uniforms: ot("convert"),
+		glsl: nt,
+		helpers: tt,
+		uniforms: lt("convert"),
 		presetScope: "global",
+		dormantWhen: { on: 0 },
 		mask: { maskable: !0 }
 	};
 }
-function ct() {
+function dt() {
 	return {
 		id: h,
 		name: "Black & White toning",
 		phase: "display-adjust",
 		priority: 100,
-		glsl: at,
-		helpers: it,
-		uniforms: ot("tone"),
+		glsl: ct,
+		helpers: st,
+		uniforms: lt("tone"),
 		presetScope: "global",
+		dormantWhen: { on: 0 },
 		space: { encoding: "perceptual" },
 		mask: { maskable: !0 }
 	};
 }
-function lt() {
-	return [st(), ct()];
+function ft() {
+	return [ut(), dt()];
 }
 //#endregion
 //#region src/target.ts
-var ut = .5;
-function dt(e, t) {
+var pt = .5;
+function mt(e, t) {
 	if (!e || !t) return null;
-	let n = de(e, t.x, t.y);
-	return n ? se(n) : null;
+	let n = ue(e, t.x, t.y);
+	return n ? oe(n) : null;
 }
-function ft(e, t, n) {
-	return t.chroma < .05 ? [...e] : e.map((e, r) => Math.max(-100, Math.min(100, e - n * ut * ce(t.hue, r) * t.chroma)));
+function ht(e, t, n) {
+	return t.chroma < .05 ? [...e] : e.map((e, r) => Math.max(-100, Math.min(100, e - n * pt * se(t.hue, r) * t.chroma)));
 }
-var pt = "Black & White target";
-function mt(e, t, n) {
+var gt = "Black & White target";
+function _t(e, t, n) {
 	if (!e || e.width <= 0 || e.height <= 0) return null;
-	let r = dt(e.sample, {
+	let r = mt(e.sample, {
 		x: t.x / e.width,
 		y: t.y / e.height
 	});
@@ -990,11 +1052,11 @@ function mt(e, t, n) {
 		scale: n && n.h > 0 ? n.h / e.height : 1
 	};
 }
-function ht(e) {
+function vt(e) {
 	let t = null, n = null, r = (t) => {
-		t.read && t.last !== null && (t.moved = !0, e.write(ft(t.start, t.read.at, (t.last - t.y) * t.read.scale)));
+		t.read && t.last !== null && (t.moved = !0, e.write(ht(t.start, t.read.at, (t.last - t.y) * t.read.scale)));
 	}, i = (t) => {
-		t.moved && e.commit(pt);
+		t.moved && e.commit(gt);
 	}, a = () => {
 		let e = t;
 		e && (t = null, e.released = !0, e.read && i(e));
@@ -1028,48 +1090,48 @@ function ht(e) {
 }
 //#endregion
 //#region src/TargetOverlay.ts
-var gt = null;
-function _t() {
-	let e = H().stores.useDevelopStore;
+var yt = null;
+function bt() {
+	let e = U().stores.useDevelopStore;
 	return {
 		bands: () => [...j(e.getState().paramBag).bands],
-		sample: async (e) => mt(await we(256), e, gt),
+		sample: async (e) => _t(await Ce(256), e, yt),
 		write: (t) => e.getState().setDynParams(N({ bands: t })),
 		commit: (t) => void e.getState().commitEdit(t)
 	};
 }
-function vt(e = _t()) {
-	let t = ht(e);
-	return Y().subscribe((e, n) => {
-		e.target !== n.target && (e.target ? H().develop.setPickDrag(t) : (t.end(), H().develop.setPickDrag(null)));
+function xt(e = bt()) {
+	let t = vt(e);
+	return X().subscribe((e, n) => {
+		e.target !== n.target && (e.target ? U().develop.setPickDrag(t) : (t.end(), U().develop.setPickDrag(null)));
 	});
 }
-function yt() {
-	let { useEffect: e } = H().react, t = Y()((e) => e.target), n = F(H().stores.useDevelopStore((e) => e.paramBag)), r = H().develop.usePickDragHeld(), { rect: i } = H().develop.useDevelopOverlay();
+function St() {
+	let { useEffect: e } = U().react, t = X()((e) => e.target), n = F(U().stores.useDevelopStore((e) => e.paramBag)), r = U().develop.usePickDragHeld(), { rect: i } = U().develop.useDevelopOverlay();
 	return e(() => {
-		gt = i;
+		yt = i;
 	}, [i]), e(() => {
-		t && (!n || !r) && Y().getState().setTarget(!1);
+		t && (!n || !r) && X().getState().setTarget(!1);
 	}, [
 		t,
 		n,
 		r
-	]), e(() => () => Y().getState().setTarget(!1), []), null;
+	]), e(() => () => X().getState().setTarget(!1), []), null;
 }
 //#endregion
 //#region src/index.ts
-var Q = null, $ = null;
-function bt() {
-	let e = H().stores.useDevelopStore.getState();
+var Z = null, Q = null, $ = null;
+function Ct() {
+	let e = U().stores.useDevelopStore.getState();
 	e.setDynParams(ne()), e.commitEdit("Black & White reset");
 }
-function xt(e) {
-	ye(e), Pe();
-	for (let t of lt()) e.registerProcessingStage(t);
+function wt(e) {
+	ve(e), ze();
+	for (let t of ft()) e.registerProcessingStage(t);
 	e.registerPanel({
 		id: g,
 		title: "Black & White",
-		component: Ue,
+		component: Ge,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
@@ -1077,46 +1139,49 @@ function xt(e) {
 			width: 280
 		},
 		modules: ["develop"],
-		onReset: bt,
+		onReset: Ct,
 		mask: {
-			component: Ue,
+			component: Ge,
 			owns: E.map(D)
 		}
+	}), e.registerSettings(Fe), X().getState().setBalanceDirection(Le()), $ = e.settings.onChange((e, t) => {
+		let n = e === "balanceDirection" ? Ie(t) : null;
+		n && X().getState().setBalanceDirection(n);
 	}), e.registerSlot({
 		id: _,
 		slot: "develop-canvas-overlay",
-		component: yt,
+		component: St,
 		order: 60
-	}), $ = vt(), e.registerKeybinding({
+	}), Q = xt(), e.registerKeybinding({
 		id: ee,
 		label: "Toggle Black & White",
 		category: "Develop",
 		defaultCombo: "V",
-		handler: () => Oe()
+		handler: () => De()
 	}), e.registerGridMenuItem({
 		id: `${p}.to-bw`,
-		label: je("Convert to Black & White"),
-		onClick: (e) => void Ae(e, !0, ke())
+		label: Ae("Convert to Black & White"),
+		onClick: (e) => void ke(e, !0, Oe())
 	}), e.registerGridMenuItem({
 		id: `${p}.to-colour`,
-		label: je("Convert to Colour"),
-		onClick: (e) => void Ae(e, !1, ke())
-	}), Q = e.stores.useDevelopStore.subscribe((e, t) => {
+		label: Ae("Convert to Colour"),
+		onClick: (e) => void ke(e, !1, Oe())
+	}), Z = e.stores.useDevelopStore.subscribe((e, t) => {
 		if (e.paramBag === t.paramBag) return;
-		let n = re(e.paramBag);
+		let n = I(e.paramBag);
 		n && e.setDynParams(n);
 	});
 }
-function St() {
-	Q?.(), Q = null;
+function Tt() {
+	Z?.(), Z = null, $?.(), $ = null;
 	try {
-		Y().getState().setTarget(!1), $?.(), $ = null;
-		let e = H();
-		for (let t of lt()) e.unregisterProcessingStage(t.id);
+		X().getState().setTarget(!1), Q?.(), Q = null;
+		let e = U();
+		for (let t of ft()) e.unregisterProcessingStage(t.id);
 		e.unregisterSlot(_);
 	} catch {}
 }
 //#endregion
-export { xt as activate, St as deactivate };
+export { wt as activate, Tt as deactivate };
 
 //# sourceMappingURL=index.js.map

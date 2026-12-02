@@ -45,9 +45,9 @@ describe("tables", () => {
     expect(FILTERS[0].transmission).toEqual([1, 1, 1]);
   });
 
-  it("lists eight toners with None (all zero) first", () => {
+  it("lists eight toners with No toner (all zero) first", () => {
     expect(TONERS.map((t) => t.label)).toEqual([
-      "None",
+      "No toner",
       "Sepia",
       "Selenium",
       "Gold",

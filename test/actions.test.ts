@@ -3,6 +3,7 @@ import {
   LABEL_BW,
   LABEL_COLOUR,
   convertPhotos,
+  liveConvertDeps,
   menuLabel,
   runAuto,
   toggleTreatment,
@@ -10,7 +11,9 @@ import {
 } from "../src/actions";
 import type { FrameSample } from "../src/frame";
 import { CONVERT_ID, KEY, isOn, readParams, treatmentPatch } from "../src/params";
-import { fakeDevelop } from "./support/fake-api";
+import { initRuntime } from "../src/runtime";
+import type { SafelightAPI } from "../src/safelight";
+import { fakeDevelop, fakeStore } from "./support/fake-api";
 
 describe("toggleTreatment", () => {
   it("does nothing outside Develop or without a photo", () => {
@@ -43,6 +46,7 @@ describe("convertPhotos", () => {
       asShot: (id) => (id === "open" ? 5000 : 6500),
       restoreId,
       inDevelop: () => false,
+      photoName: (id) => `${id}.ARW`,
       yieldToUi: async () => undefined,
       ...over,
       warn: vi.fn<(message: string) => void>(),
@@ -81,13 +85,12 @@ describe("convertPhotos", () => {
     expect(dev.commits.map((c) => c.label)).toEqual([LABEL_COLOUR]);
   });
 
-  it("keeps going past a photo that fails, warns once, and still reopens", async () => {
-    const dev = fakeDevelop(new Map([["a", {}], ["c", {}]]), new Set(["photo-b"]));
+  it("keeps going past a photo that fails, warns once by name, and still reopens", async () => {
+    const dev = fakeDevelop(new Map([["a", {}], ["c", {}]]), new Set(["photo-b", "photo-d"]));
     const d = deps(dev);
-    const result = await convertPhotos(["a", "photo-b", "c"], true, d);
-    expect(result).toEqual({ converted: ["a", "c"], failed: ["photo-b"] });
-    expect(d.warn).toHaveBeenCalledTimes(1);
-    expect(d.warn.mock.calls[0][0]).toContain("photo-b");
+    const result = await convertPhotos(["a", "photo-b", "c", "photo-d"], true, d);
+    expect(result).toEqual({ converted: ["a", "c"], failed: ["photo-b", "photo-d"] });
+    expect(d.warn).toHaveBeenCalledExactlyOnceWith("2 photo(s) couldn't be converted: photo-b.ARW, photo-d.ARW");
     expect(dev.loads[dev.loads.length - 1]).toEqual(["open", 5000]);
   });
 
@@ -97,7 +100,7 @@ describe("convertPhotos", () => {
     const first = convertPhotos(["a"], true, deps(dev));
     const d2 = deps(dev);
     expect(await convertPhotos(["b"], true, d2)).toEqual({ converted: [], failed: [] });
-    expect(d2.warn).toHaveBeenCalledExactlyOnceWith("[black-and-white] A conversion is already running.");
+    expect(d2.warn).toHaveBeenCalledExactlyOnceWith("A conversion is already running.");
     expect(dev.loads).toEqual([]);
     release();
     expect(await first).toEqual({ converted: ["a"], failed: [] });
@@ -182,6 +185,29 @@ describe("convertPhotos", () => {
   it("labels a multi-selection with its count", () => {
     expect(menuLabel("Convert to Black & White")(["a"])).toBe("Convert to Black & White");
     expect(menuLabel("Convert to Black & White")(["a", "b", "c"])).toBe("Convert to Black & White (3)");
+  });
+});
+
+describe("liveConvertDeps", () => {
+  it("warns through the host's notices and names photos by file", () => {
+    const notify = vi.fn();
+    const photos = [{ id: "p1", filename: "DSC_0001.NEF", exif: {} }];
+    initRuntime({
+      ui: { notify },
+      navigation: { current: () => "library" },
+      stores: {
+        useDevelopStore: fakeDevelop().store,
+        useCatalogStore: fakeStore({ photos, activePhotoId: null }),
+      },
+    } as unknown as SafelightAPI);
+    const d = liveConvertDeps();
+    d.warn("1 photo(s) couldn't be converted: DSC_0001.NEF");
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      message: "1 photo(s) couldn't be converted: DSC_0001.NEF",
+      tone: "warning",
+    });
+    expect(d.photoName("p1")).toBe("DSC_0001.NEF");
+    expect(d.photoName("gone")).toBe("gone");
   });
 });
 

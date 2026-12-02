@@ -4,19 +4,22 @@
 // space. Registers the two stages (stages.ts, both maskable), the Develop
 // panel (Panel.ts, which masks can add too), the target tool
 // (TargetOverlay.ts), the V shortcut and the Library right-click converts
-// (actions.ts), and keeps the two stages' treatment flags in step.
+// (actions.ts) and the Balance direction preference (prefs.ts), and keeps the
+// two stages' treatment flags in step.
 
 import { convertPhotos, liveConvertDeps, menuLabel, toggleTreatment } from "./actions";
 import { BwPanel } from "./Panel";
+import { BALANCE_KEY, SETTINGS, asBalanceDirection, readBalanceDirection } from "./prefs";
 import { EXT_ID, FIELDS, OVERLAY_ID, PANEL_ID, TOGGLE_ACTION, qualified, repairPatch, resetPatch } from "./params";
 import { api, initRuntime } from "./runtime";
-import type { DevelopStoreState, SafelightAPI } from "./safelight";
+import type { DevelopState, SafelightAPI } from "./safelight";
 import { allStages } from "./stages";
 import { initStore, store } from "./store";
 import { TargetOverlay, holdTarget } from "./TargetOverlay";
 
 let unsubscribe: (() => void) | null = null;
 let releaseTarget: (() => void) | null = null;
+let unfollowPrefs: (() => void) | null = null;
 
 function reset(): void {
   const dev = api().stores.useDevelopStore.getState();
@@ -43,6 +46,13 @@ export function activate(host: SafelightAPI): void {
     mask: { component: BwPanel, owns: FIELDS.map(qualified) },
   });
 
+  host.registerSettings(SETTINGS);
+  store().getState().setBalanceDirection(readBalanceDirection());
+  unfollowPrefs = host.settings.onChange((key, value) => {
+    const direction = key === BALANCE_KEY ? asBalanceDirection(value) : null;
+    if (direction) store().getState().setBalanceDirection(direction);
+  });
+
   host.registerSlot({ id: OVERLAY_ID, slot: "develop-canvas-overlay", component: TargetOverlay, order: 60 });
   releaseTarget = holdTarget();
 
@@ -67,7 +77,7 @@ export function activate(host: SafelightAPI): void {
 
   // A bag with only one stage's flag (a preset saved from one stage's keys, an
   // edit from another release) is mended live; the next commit stores it.
-  unsubscribe = host.stores.useDevelopStore.subscribe((state: DevelopStoreState, prev: DevelopStoreState) => {
+  unsubscribe = host.stores.useDevelopStore.subscribe((state: DevelopState, prev: DevelopState) => {
     if (state.paramBag === prev.paramBag) return;
     const patch = repairPatch(state.paramBag);
     if (patch) state.setDynParams(patch);
@@ -77,6 +87,8 @@ export function activate(host: SafelightAPI): void {
 export function deactivate(): void {
   unsubscribe?.();
   unsubscribe = null;
+  unfollowPrefs?.();
+  unfollowPrefs = null;
   // The host sweeps this extension's registrations on disable or uninstall;
   // dropping them explicitly keeps a re-enable clean.
   try {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONVERT_GLSL, CONVERT_HELPERS, TONE_GLSL, TONE_HELPERS } from "../src/glsl";
 import { FIELDS } from "../src/params";
+import { BAND_CENTRES, BAND_DNEXT, BAND_DPREV, glslFloat } from "../src/tables";
 import { inlineFetches } from "./support/fetch-budget";
 
 const SOURCES = { CONVERT_GLSL, CONVERT_HELPERS, TONE_GLSL, TONE_HELPERS };
@@ -24,7 +25,7 @@ describe("stage GLSL", () => {
   });
 
   it("writes every generated table constant as a float literal", () => {
-    const args = /(?:vec[23]|float\[8\])\(([^()]*)\)/g;
+    const args = /(?:vec[23]|bwBandWeight)\(([^()]*)\)/g;
     for (const [name, src] of Object.entries(SOURCES)) {
       let m: RegExpExecArray | null;
       while ((m = args.exec(src))) {
@@ -45,6 +46,24 @@ describe("stage GLSL", () => {
         "if (on > 0.5 && (toner != 0 || hiSat != 0.0 || shSat != 0.0 || paperSat != 0.0)) {\n  c = clamp(c, 0.0, 1.0);\n",
       ),
     ).toBe(true);
+  });
+
+  // Direct3D 11 copies a constant array into every pixel's scratch memory on
+  // every draw, and the host warns about it at each build.
+  it("declares no arrays", () => {
+    for (const [name, src] of Object.entries(SOURCES)) {
+      expect(src, name).not.toMatch(/\w\s*\[\s*\d*\s*\]\s*(?:=|\()/);
+    }
+  });
+
+  it("weighs each band of the mix by its own centre and widths", () => {
+    const amounts = ["lo.x", "lo.y", "lo.z", "lo.w", "hi.x", "hi.y", "hi.z", "hi.w"];
+    const calls = amounts.map(
+      (amount, i) =>
+        `(${amount} / 100.0) * bwBandWeight(hue, ${glslFloat(BAND_CENTRES[i])}, ${glslFloat(BAND_DPREV[i])}, ${glslFloat(BAND_DNEXT[i])})`,
+    );
+    for (const c of calls) expect(CONVERT_HELPERS).toContain(c);
+    expect(CONVERT_HELPERS.match(/bwBandWeight\(hue,/g)).toHaveLength(8);
   });
 
   it("reads no textures", () => {

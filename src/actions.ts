@@ -9,14 +9,14 @@ import { autoBands } from "./auto";
 import type { FrameSample } from "./frame";
 import { isOn, paramsPatch, readParams, treatmentPatch } from "./params";
 import { api } from "./runtime";
-import type { DevelopStoreState, StoreApi } from "./safelight";
+import type { AppStore, DevelopState } from "./safelight";
 import { AUTO_LONG_EDGE, renderOriginal } from "./sample";
 
 export const LABEL_BW = "Black & White";
 export const LABEL_COLOUR = "Colour";
 
 export interface ToggleDeps {
-  develop: StoreApi<DevelopStoreState>;
+  develop: AppStore<DevelopState>;
   inDevelop(): boolean;
 }
 
@@ -38,11 +38,13 @@ export function toggleTreatment(deps: ToggleDeps = liveToggleDeps()): void {
 }
 
 export interface ConvertDeps {
-  develop: StoreApi<DevelopStoreState>;
+  develop: AppStore<DevelopState>;
   asShot(photoId: string): number | undefined;
   /** The photo to load back afterwards (the one open in Develop). */
   restoreId: string | null;
   inDevelop(): boolean;
+  /** The name the person knows the photo by; its id when it isn't in the catalogue. */
+  photoName(photoId: string): string;
   warn(message: string): void;
   yieldToUi(): Promise<void>;
 }
@@ -50,12 +52,16 @@ export interface ConvertDeps {
 export function liveConvertDeps(): ConvertDeps {
   const a = api();
   const catalog = a.stores.useCatalogStore;
+  const photo = (id: string) => catalog.getState().photos.find((p) => p.id === id);
   return {
     develop: a.stores.useDevelopStore,
-    asShot: (id) => catalog.getState().photos.find((p) => p.id === id)?.exif.colorTemperature,
+    asShot: (id) => photo(id)?.exif.colorTemperature,
     restoreId: catalog.getState().activePhotoId ?? a.stores.useDevelopStore.getState().photoId,
     inDevelop: liveInDevelop,
-    warn: (message) => console.warn(message),
+    photoName: (id) => photo(id)?.filename ?? id,
+    warn: (message) => {
+      a.ui.notify({ message, tone: "warning" });
+    },
     yieldToUi: () => new Promise((resolve) => setTimeout(resolve, 0)),
   };
 }
@@ -77,7 +83,7 @@ export async function convertPhotos(
   const converted: string[] = [];
   const failed: string[] = [];
   if (converting) {
-    deps.warn("[black-and-white] A conversion is already running.");
+    deps.warn("A conversion is already running.");
     return { converted, failed };
   }
   converting = true;
@@ -123,7 +129,7 @@ export async function convertPhotos(
     converting = false;
   }
   if (failed.length > 0) {
-    deps.warn(`[black-and-white] ${failed.length} photo(s) could not be converted: ${failed.join(", ")}`);
+    deps.warn(`${failed.length} photo(s) couldn't be converted: ${failed.map((id) => deps.photoName(id)).join(", ")}`);
   }
   return { converted, failed };
 }
@@ -134,7 +140,7 @@ export const menuLabel =
     ids.length > 1 ? `${base} (${ids.length})` : base;
 
 export interface AutoDeps {
-  develop: StoreApi<DevelopStoreState>;
+  develop: AppStore<DevelopState>;
   render(): Promise<FrameSample | null>;
 }
 

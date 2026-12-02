@@ -50,6 +50,14 @@ describe("stages", () => {
     expect(toneStage().space).toEqual({ encoding: "perceptual" });
   });
 
+  it("both sit dormant while the treatment is off", () => {
+    for (const s of allStages()) {
+      expect(s.dormantWhen).toEqual({ on: 0 });
+      const keys = s.uniforms.map((u) => u.key);
+      for (const k of Object.keys(s.dormantWhen ?? {})) expect(keys).toContain(k);
+    }
+  });
+
   it("declare one uniform per field with its default, range and label", () => {
     for (const stage of ["convert", "tone"] as const) {
       const fields = FIELDS.filter((f) => f.stage === stage);

@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FrameSample } from "../src/frame";
 import { KEY } from "../src/params";
-import type { DevelopParams, DevelopStoreState } from "../src/safelight";
+import type { DevelopParams, DevelopState } from "../src/safelight";
 import { originalBag, renderOriginal, type OriginalDeps } from "../src/sample";
 
 const PARAMS = { exposure: 0 } as unknown as DevelopParams;
 const PREVIEW = { exposure: 1 } as unknown as DevelopParams;
 const SAMPLE: FrameSample = { data: new Uint8ClampedArray(4), width: 1, height: 1 };
 
-function deps(state: Partial<DevelopStoreState>, bitmap: ImageBitmap | null = { close: vi.fn() } as unknown as ImageBitmap) {
+function deps(state: Partial<DevelopState>, bitmap: ImageBitmap | null = { close: vi.fn() } as unknown as ImageBitmap) {
   const render = vi.fn(async () => bitmap);
   const readback = vi.fn(() => SAMPLE);
   const d: OriginalDeps = {
-    develop: () => ({ photoId: "p1", params: PARAMS, previewParams: null, paramBag: {}, ...state }) as DevelopStoreState,
+    develop: () => ({ photoId: "p1", params: PARAMS, previewParams: null, paramBag: {}, ...state }) as DevelopState,
     render,
     readback,
   };

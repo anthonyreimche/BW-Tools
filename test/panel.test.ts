@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LABEL_BW } from "../src/actions";
 import { BwPanel, colourHint, pressAuto, weightsReadout } from "../src/Panel";
-import { DEFAULTS, KEY, paramsPatch, readParams, type BwParams } from "../src/params";
+import { DEFAULTS, KEY, paramsPatch, readParams, treatmentPatch, type BwParams } from "../src/params";
 import { initRuntime } from "../src/runtime";
 import type { SafelightAPI } from "../src/safelight";
 import { initStore, store, type AutoStatus } from "../src/store";
@@ -24,14 +24,15 @@ describe("panel text", () => {
 
 describe("pressAuto", () => {
   const status = (): AutoStatus => store().getState().auto;
+  const failedNotice = { message: "Auto couldn't read the photo", tone: "warning" };
+  let notify: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    vi.useFakeTimers();
-    initRuntime({ stores: { create: fakeStore } } as unknown as SafelightAPI);
+    notify = vi.fn();
+    initRuntime({ stores: { create: fakeStore }, ui: { notify } } as unknown as SafelightAPI);
     initStore();
   });
   afterEach(() => {
-    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -42,28 +43,26 @@ describe("pressAuto", () => {
     finish(true);
     await running;
     expect(status()).toBe("idle");
+    expect(notify).not.toHaveBeenCalled();
   });
 
-  it("shows the failure for a moment when there was nothing to read, then goes idle", async () => {
+  it("goes idle and posts a warning when there was nothing to read", async () => {
     await pressAuto(async () => false);
-    expect(status()).toBe("failed");
-    await vi.advanceTimersByTimeAsync(2000);
     expect(status()).toBe("idle");
+    expect(notify).toHaveBeenCalledExactlyOnceWith(failedNotice);
   });
 
   // A commit that can't reach storage rejects runAuto. Busy used to stay set,
   // and with it Auto stayed disabled until the app restarted.
-  it("clears busy and warns when the run rejects", async () => {
+  it("clears busy, posts a warning and logs the error when the run rejects", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const boom = new Error("disk full");
     await pressAuto(() => Promise.reject(boom));
-    expect(status()).not.toBe("busy");
-    expect(status()).toBe("failed");
+    expect(status()).toBe("idle");
+    expect(notify).toHaveBeenCalledExactlyOnceWith(failedNotice);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toMatch(/^\[black-and-white\] /);
     expect(warn.mock.calls[0]).toContain(boom);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(status()).toBe("idle");
   });
 });
 
@@ -82,8 +81,10 @@ const call = (el: FakeElement, handler: string, ...args: unknown[]): unknown => 
 };
 
 const slider = (tree: FakeElement[], label: string) => find(tree, "Slider", (p) => p.label === label);
+const sliderFor = (tree: FakeElement[], key: string) => find(tree, "Slider", (p) => p.key === key);
 const buttons = (tree: FakeElement[], text: string) =>
   tree.filter((el) => el.type === "Button" && el.children.includes(text));
+const autoButtons = (tree: FakeElement[]) => tree.filter((el) => el.type === "AutoButton");
 const blackAndWhiteTitle = (tree: FakeElement[]): unknown => {
   const options = find(tree, "SegmentedControl", () => true).props.options as { value: string; title?: string }[];
   return options.find((o) => o.value === "bw")?.title;
@@ -115,26 +116,223 @@ describe("BwPanel in the dock", () => {
     initStore();
     const tree = render();
     expect(texts(tree).filter((t) => t.startsWith("Normalized"))).toEqual([]);
-    expect(tree.some((el) => el.props.title === "Normalized: R 0.50 · G 0.30 · B 0.20")).toBe(true);
+    const readout = "Normalized: R 0.50 · G 0.30 · B 0.20";
+    for (const key of ["mixR", "mixG", "mixB"] as const) expect(sliderFor(tree, key).props.title).toBe(readout);
+    expect(tree.filter((el) => el.props.title === readout)).toHaveLength(3);
+    expect(tree.some((el) => el.type === "div" && "title" in el.props)).toBe(false);
   });
 
   it("edits the photo's own values", () => {
     const tree = render();
-    call(slider(tree, "Highlights saturation"), "onChange", 40);
-    call(slider(tree, "Highlights saturation"), "onCommit");
+    call(sliderFor(tree, "hiSat"), "onChange", 40);
+    call(sliderFor(tree, "hiSat"), "onCommit");
     expect(readParams(rig.develop.store.getState().paramBag).hiSat).toBe(40);
     expect(rig.develop.commits.map((c) => c.label)).toEqual(["Black & White highlights saturation"]);
+  });
+
+  // A Field label under a Section title is a second heading in the same look,
+  // so each choice opens a Section of its own and that title is its only label.
+  it("heads each choice with one Section title and no Field label under it", () => {
+    const tree = render();
+    expect(tree.filter((el) => el.type === "Field")).toEqual([]);
+    for (const [title, label] of [["Response", "Response"], ["Filter", "Filter"], ["Toning", "Toner"]]) {
+      const section = find(tree, "Section", (p) => p.title === title);
+      const first = elements(section.children)[0];
+      expect(first.type, title).toBe("Stack");
+      expect(first.children[0], title).toMatchObject({ type: "Select", props: { ariaLabel: label } });
+    }
+    expect(tree.filter((el) => el.type === "span")).toEqual([]);
+  });
+
+  // A tooltip that only repeats the heading above it tells the reader nothing.
+  it("explains each choice in its tooltip rather than repeating its name", () => {
+    const tree = render();
+    const titles = Object.fromEntries(
+      ["Response", "Filter", "Toner"].map((label) => [label, find(tree, "Select", (p) => p.ariaLabel === label).props.title]),
+    );
+    expect(titles).toEqual({
+      Response: "How the film turns each colour into grey",
+      Filter: "A coloured filter over the lens: it lightens its own colour and darkens the opposite",
+      Toner: "A toner recipe that tints the print by tone",
+    });
+  });
+
+  // The Toning Section also holds split toning and paper, so its title doesn't
+  // name the Select; at rest the Select says what it chooses.
+  it("names the toner Select's empty choice as no toner", () => {
+    const toner = find(render(), "Select", (p) => p.ariaLabel === "Toner");
+    expect((toner.props.options as { label: string }[])[0]).toEqual({ value: "0", label: "No toner" });
+  });
+
+  // An unstored default reads as the option shown; picking it again only added
+  // the explicit key, an undo step that changed nothing.
+  it("commits no step when a choice re-picks the option it already shows", () => {
+    rig = fakePanelApi(treatmentPatch(true));
+    initRuntime(rig.api);
+    initStore();
+    const before = { ...rig.develop.store.getState().paramBag };
+    const tree = render();
+    call(find(tree, "Select", (p) => p.ariaLabel === "Response"), "onChange", "0");
+    call(find(tree, "Select", (p) => p.ariaLabel === "Filter"), "onChange", "0");
+    call(find(tree, "Select", (p) => p.ariaLabel === "Toner"), "onChange", "0");
+    expect(rig.develop.commits).toEqual([]);
+    expect(rig.develop.store.getState().paramBag).toEqual(before);
+  });
+
+  it("tells the filter's Strength from the toner's in history", () => {
+    rig = fakePanelApi(bwBag({ filterType: 4, toner: 1 }));
+    initRuntime(rig.api);
+    initStore();
+    const tree = render();
+    call(sliderFor(tree, "filterStrength"), "onCommit");
+    call(sliderFor(tree, "tonerStrength"), "onCommit");
+    expect(rig.develop.commits.map((c) => c.label)).toEqual(["Black & White filter strength", "Black & White toner strength"]);
+  });
+
+  // Core's AutoButton wraps its button in a div with a bottom margin, so
+  // centring the row set Auto 4px above Target; both sit at the row's top.
+  it("lines Target and Auto up along the top of their row", () => {
+    const row = find(render(), "Row", (p) => p.key === "tools");
+    expect(row.props.align).toBe("flex-start");
+  });
+
+  it("names the chosen option in a choice's history step", () => {
+    const tree = render();
+    call(find(tree, "Select", (p) => p.ariaLabel === "Response"), "onChange", "3");
+    call(find(tree, "Select", (p) => p.ariaLabel === "Filter"), "onChange", "4");
+    call(find(tree, "Select", (p) => p.ariaLabel === "Toner"), "onChange", "7");
+    expect(readParams(rig.develop.store.getState().paramBag)).toMatchObject({ response: 3, filterType: 4, toner: 7 });
+    expect(rig.develop.commits.map((c) => c.label)).toEqual([
+      "Black & White response: Orthochromatic",
+      "Black & White filter: Red (#25)",
+      "Black & White toner: Split (selenium + sepia)",
+    ]);
+  });
+
+  // Core's panels inset their body 12px in the dock, so labels, tracks and
+  // values line up down the column.
+  it("insets its body 12px in the dock, in Colour and in Black & White", () => {
+    expect(elements(BwPanel())[0].props.style).toEqual({ padding: 12 });
+    rig = fakePanelApi({});
+    initRuntime(rig.api);
+    initStore();
+    expect(elements(BwPanel())[0].props.style).toEqual({ padding: 12 });
+  });
+
+  // Core Basic's Auto, and White Balance's pattern for a tool button beside it.
+  it("uses core's Auto button and a Target toggle announced as pressed", () => {
+    const tree = render();
+    expect(buttons(tree, "Auto")).toEqual([]);
+    const auto = autoButtons(tree);
+    expect(auto).toHaveLength(1);
+    expect(auto[0].props.title).toBe("Set the eight colours so the photo's colour contrast survives in grey");
+    const [target] = buttons(tree, "Target");
+    expect(target.props).toMatchObject({ size: "sm", active: false, "aria-pressed": false });
+    // HSL's Target, the panel above in the dock, leads with core's eyedropper.
+    expect(target.children[0]).toMatchObject({ type: "PickerIcon" });
+    call(target, "onClick");
+    expect(buttons(render(), "Target")[0].props).toMatchObject({ active: true, "aria-pressed": true });
+  });
+
+  // Each sits under a colour field that already names its tone, so the slider
+  // labels stay short; the history step still says which one moved.
+  it("labels the toning sliders briefly and names the tone in history", () => {
+    const tree = render();
+    const toning = { hiHue: "Hue", hiSat: "Saturation", shHue: "Hue", shSat: "Saturation", paperHue: "Hue", paperSat: "Saturation" };
+    for (const [key, label] of Object.entries(toning)) expect(sliderFor(tree, key).props.label).toBe(label);
+    call(sliderFor(tree, "shHue"), "onCommit");
+    call(sliderFor(tree, "paperSat"), "onCommit");
+    expect(rig.develop.commits.map((c) => c.label)).toEqual(["Black & White shadows hue", "Black & White paper saturation"]);
   });
 
   // The positive control for the mask's version: the same search finds both
   // tools here, and they reach the photo.
   it("offers Auto, which renders the photo, and the target tool", () => {
     const tree = render();
-    expect(buttons(tree, "Auto")).toHaveLength(1);
+    expect(autoButtons(tree)).toHaveLength(1);
     call(buttons(tree, "Target")[0], "onClick");
     expect(store().getState().target).toBe(true);
-    call(buttons(tree, "Auto")[0], "onClick");
+    call(autoButtons(tree)[0], "onClick");
     expect(rig.renders).toEqual(["p"]);
+  });
+});
+
+/** Each slider's accessible name, qualified by the groups around it, as a
+ *  screen reader announces them on the way in. */
+function sliderNames(node: unknown, groups: string[] = []): string[] {
+  if (Array.isArray(node)) return node.flatMap((n) => sliderNames(n, groups));
+  if (typeof node !== "object" || node === null || !("props" in node) || !("children" in node)) return [];
+  const el = node as FakeElement;
+  const label = el.props["aria-label"];
+  const inner = el.props.role === "group" && typeof label === "string" ? [...groups, label] : groups;
+  const own = el.type === "Slider" ? [[...inner, String(el.props.label || el.props.ariaLabel)].join(" > ")] : [];
+  return [...own, ...el.children.flatMap((c) => sliderNames(c, inner))];
+}
+
+describe("slider names", () => {
+  const everything = bwBag({ response: 6, filterType: 4, toner: 1 });
+
+  // Four Hues, three Saturations, two Strengths and two sets of Red, Green and
+  // Blue read the same to a screen reader unless a named group sets them apart.
+  it("tells every slider apart by the groups it sits in, in the dock and in a mask", () => {
+    for (const masked of [false, true]) {
+      const rig = fakePanelApi(everything);
+      if (masked) rig.inMask(everything);
+      initRuntime(rig.api);
+      initStore();
+      const names = sliderNames(BwPanel());
+      expect(names).toHaveLength(23);
+      expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+    }
+  });
+
+  it("keeps the visible labels short", () => {
+    const rig = fakePanelApi(everything);
+    initRuntime(rig.api);
+    initStore();
+    const names = sliderNames(BwPanel());
+    expect(names).toContain("Highlights > Hue");
+    expect(names).toContain("Toner > Strength");
+    expect(names).toContain("Custom response > Red");
+    expect(names).toContain("Mix > Red");
+  });
+});
+
+describe("split-toning Balance", () => {
+  let rig: PanelRig;
+  const balance = () => find(elements(BwPanel()), "Slider", (p) => p.key === "balance");
+  const stored = () => readParams(rig.develop.store.getState().paramBag).balance;
+
+  beforeEach(() => {
+    rig = fakePanelApi(bwBag({ balance: 30 }));
+    initRuntime(rig.api);
+    initStore();
+  });
+
+  // Today's direction: right moves the pivot up, so the Shadows colour reaches
+  // lighter tones.
+  it("by default reads the stored value and says which way right goes", () => {
+    expect(store().getState().balanceDirection).toBe("shadows");
+    expect(balance().props.value).toBe(30);
+    expect(balance().props.title).toBe(
+      "Right spreads the Shadows colour into lighter tones; left spreads the Highlights colour into darker tones",
+    );
+    call(balance(), "onChange", 50);
+    expect(stored()).toBe(50);
+  });
+
+  // The preference turns the slider round, not the stored value: the same edit
+  // renders the same on every machine and in export.
+  it("runs the other way when the preference favours Highlights, keeping the stored meaning", () => {
+    store().getState().setBalanceDirection("highlights");
+    expect(balance().props.value).toBe(-30);
+    expect(balance().props.title).toBe(
+      "Right spreads the Highlights colour into darker tones; left spreads the Shadows colour into lighter tones",
+    );
+    call(balance(), "onChange", 50);
+    expect(stored()).toBe(-50);
+    call(balance(), "onChange", 0);
+    expect(Object.is(stored(), -0)).toBe(false);
   });
 });
 
@@ -164,8 +362,8 @@ describe("BwPanel in a mask", () => {
     const photo = bwBag({ hiSat: 10 });
     mount(photo, bwBag());
     const tree = render();
-    call(slider(tree, "Highlights saturation"), "onChange", 40);
-    call(slider(tree, "Highlights saturation"), "onCommit");
+    call(sliderFor(tree, "hiSat"), "onChange", 40);
+    call(sliderFor(tree, "hiSat"), "onCommit");
     expect(readParams(mask.getState().bag).hiSat).toBe(40);
     expect(rig.develop.store.getState().paramBag).toEqual(photo);
     expect(rig.develop.commits).toEqual([]);
@@ -194,6 +392,15 @@ describe("BwPanel in a mask", () => {
     expect(rig.maskCommits).toEqual([LABEL_BW]);
   });
 
+  // The mask card insets its body already; a second inset narrowed every track
+  // and wrapped the treatment switch.
+  it("adds no inset of its own inside the mask card, in Colour or in Black & White", () => {
+    mount(bwBag(), bwBag());
+    expect(elements(BwPanel())[0].props.style).toBeUndefined();
+    mount(bwBag(), {});
+    expect(elements(BwPanel())[0].props.style).toBeUndefined();
+  });
+
   it("says how to convert inside the mask in a tooltip, without the photo's shortcut", () => {
     mount(bwBag(), {});
     const tree = render();
@@ -205,7 +412,7 @@ describe("BwPanel in a mask", () => {
     const photo = bwBag();
     mount(photo, bwBag());
     const tree = render();
-    expect(buttons(tree, "Auto")).toEqual([]);
+    expect(autoButtons(tree)).toEqual([]);
     expect(buttons(tree, "Target")).toEqual([]);
     for (const el of tree) if (typeof el.props.onClick === "function") call(el, "onClick");
     expect(store().getState().target).toBe(false);

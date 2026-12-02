@@ -6,7 +6,7 @@
 import type { FrameSample } from "./frame";
 import { KEY } from "./params";
 import { api } from "./runtime";
-import type { DevelopParams, DevelopStoreState } from "./safelight";
+import type { DevelopParams, DevelopState } from "./safelight";
 
 export const TARGET_LONG_EDGE = 256;
 export const AUTO_LONG_EDGE = 64;
@@ -35,7 +35,7 @@ export function originalBag(bag: Record<string, unknown>): Record<string, unknow
 }
 
 export interface OriginalDeps {
-  develop(): DevelopStoreState;
+  develop(): DevelopState;
   render(photoId: string, params: DevelopParams, bag: Record<string, unknown>): Promise<ImageBitmap | null>;
   readback(bitmap: ImageBitmap, longEdge: number): FrameSample | null;
 }
@@ -57,7 +57,7 @@ export interface Captured {
 }
 
 export interface CaptureDeps {
-  develop(): DevelopStoreState;
+  develop(): DevelopState;
   capture(params: DevelopParams, bag: Record<string, unknown>): Promise<ImageBitmap>;
   readback(bitmap: ImageBitmap, longEdge: number): FrameSample | null;
 }

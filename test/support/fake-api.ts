@@ -2,16 +2,12 @@
 // No React: a panel renders through a createElement that records the tree, so
 // a test finds a control by its props and calls its handlers.
 
-import type {
-  DevelopParams,
-  DevelopStoreState,
-  ParamScope,
-  SafelightAPI,
-  StateCreator,
-  StoreApi,
-} from "../../src/safelight";
+import type { AppStore, DevelopParams, DevelopState, ParamScope, SafelightAPI } from "../../src/safelight";
 
-export function fakeStore<T extends object>(init: StateCreator<T> | T): StoreApi<T> {
+type StateCreator<T> = (set: (partial: Partial<T> | ((s: T) => Partial<T>)) => void, get: () => T) => T;
+
+/** A store over the slice of `T` a test sets up; the rest stays undefined. */
+export function fakeStore<T extends object>(init: StateCreator<T> | Partial<T>): AppStore<T> {
   let state: T;
   const listeners = new Set<(s: T, prev: T) => void>();
   const set = (partial: Partial<T> | ((s: T) => Partial<T>)) => {
@@ -20,19 +16,17 @@ export function fakeStore<T extends object>(init: StateCreator<T> | T): StoreApi
     for (const l of listeners) l(state, prev);
   };
   const get = () => state;
-  state = typeof init === "function" ? (init as StateCreator<T>)(set, get) : init;
-  const hook = ((selector?: (s: T) => unknown) => (selector ? selector(state) : state)) as StoreApi<T>;
-  hook.getState = get;
-  hook.setState = set;
-  hook.subscribe = (l) => {
+  state = typeof init === "function" ? (init as StateCreator<T>)(set, get) : (init as T);
+  const hook = (selector?: (s: T) => unknown) => (selector ? selector(state) : state);
+  const subscribe = (l: (s: T, prev: T) => void) => {
     listeners.add(l);
     return () => listeners.delete(l);
   };
-  return hook;
+  return Object.assign(hook, { getState: get, setState: set, subscribe }) as unknown as AppStore<T>;
 }
 
 export interface FakeDevelop {
-  store: StoreApi<DevelopStoreState>;
+  store: AppStore<DevelopState>;
   /** commitEdit labels, in order, with the photo they committed. */
   commits: { photoId: string | null; label: string }[];
   /** loadEdit calls: [photoId, asShotTemperature]. */
@@ -46,7 +40,7 @@ export interface FakeDevelop {
 export function fakeDevelop(saved = new Map<string, Record<string, unknown>>(), failing = new Set<string>()): FakeDevelop {
   const commits: FakeDevelop["commits"] = [];
   const loads: FakeDevelop["loads"] = [];
-  const store = fakeStore<DevelopStoreState>({
+  const store = fakeStore<DevelopState>({
     photoId: null,
     params: {} as DevelopParams,
     previewParams: null,
@@ -85,7 +79,7 @@ export function elements(node: unknown): FakeElement[] {
   return [node, ...Object.values(node.props).flatMap(elements), ...node.children.flatMap(elements)];
 }
 
-export type MaskStore = StoreApi<{ bag: Record<string, unknown> }>;
+export type MaskStore = AppStore<{ bag: Record<string, unknown> }>;
 
 export interface PanelRig {
   api: SafelightAPI;
@@ -131,7 +125,7 @@ export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
         children,
       }),
     },
-    components: { Slider: "Slider" },
+    components: { Slider: "Slider", AutoButton: "AutoButton", PickerIcon: "PickerIcon" },
     ui: {
       Button: "Button",
       Select: "Select",
@@ -140,6 +134,7 @@ export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
       Row: "Row",
       Stack: "Stack",
       ColourField: "ColourField",
+      Field: "Field",
       tokens: {},
     },
     stores: { create: fakeStore, useDevelopStore: develop.store },

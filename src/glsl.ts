@@ -2,8 +2,10 @@
 // in model.ts, expression for expression. Uniform keys (on, response, band0,
 // …) are written bare: the host rewrites them, by whole word, to the stage's
 // namespaced uniforms, which is why no local or parameter may share a key's
-// name. Helper names are namespaced by the host too. The tables live inside
-// functions, never as global consts (both stages' helpers share one shader).
+// name. Helper names are namespaced by the host too. The tables are written as
+// literals inside functions, never as consts: both stages' helpers share one
+// shader, and Direct3D 11 copies a constant array into every pixel's scratch
+// memory on every draw.
 // luma() and linearToSrgb() are the host's documented helpers.
 
 import {
@@ -23,8 +25,6 @@ import {
   glslVec3,
 } from "./tables";
 import { TONING_FIELDS } from "./params";
-
-const floats = (v: readonly number[]): string => v.map(glslFloat).join(", ");
 
 const HUE = `float bwHue(vec3 e) {
   float mx = max(e.r, max(e.g, e.b));
@@ -59,17 +59,19 @@ const BAND_WEIGHT = `float bwBandWeight(float hue, float centre, float dPrev, fl
   return t * t * (3.0 - 2.0 * t);
 }`;
 
-const MIX_AMOUNT = `float bwMixAmount(float hue, vec4 lo, vec4 hi) {
-  const float CENTRE[8] = float[8](${floats(BAND_CENTRES)});
-  const float PREV[8] = float[8](${floats(BAND_DPREV)});
-  const float NEXT[8] = float[8](${floats(BAND_DNEXT)});
+const BAND_AMOUNTS = ["lo.x", "lo.y", "lo.z", "lo.w", "hi.x", "hi.y", "hi.z", "hi.w"];
+
+function mixAmountFn(): string {
+  const terms = BAND_AMOUNTS.map(
+    (amount, i) =>
+      `  a += (${amount} / 100.0) * bwBandWeight(hue, ${glslFloat(BAND_CENTRES[i])}, ${glslFloat(BAND_DPREV[i])}, ${glslFloat(BAND_DNEXT[i])});`,
+  );
+  return `float bwMixAmount(float hue, vec4 lo, vec4 hi) {
   float a = 0.0;
-  for (int i = 0; i < 8; i++) {
-    float amount = i < 4 ? lo[i] : hi[i - 4];
-    a += (amount / 100.0) * bwBandWeight(hue, CENTRE[i], PREV[i], NEXT[i]);
-  }
+${terms.join("\n")}
   return a;
 }`;
+}
 
 const HUE_WINDOW = `float bwHueWindow(float hue, float centre, float halfWidth) {
   float d = abs(mod(hue - centre + 540.0, 360.0) - 180.0);
@@ -101,7 +103,7 @@ const WEIGHTS = `vec3 bwWeights(int responseId, vec3 custom, int filterId, float
   return v / max(v.r + v.g + v.b, ${glslFloat(WEIGHT_SUM_FLOOR)});
 }`;
 
-export const CONVERT_HELPERS = [HUE, HUE_CHROMA, BAND_WEIGHT, MIX_AMOUNT, HUE_WINDOW, responseFn(), filterFn(), WEIGHTS].join("\n\n");
+export const CONVERT_HELPERS = [HUE, HUE_CHROMA, BAND_WEIGHT, mixAmountFn(), HUE_WINDOW, responseFn(), filterFn(), WEIGHTS].join("\n\n");
 
 export const CONVERT_GLSL = `if (on > 0.5) {
   vec3 bwW = bwWeights(response, vec3(mixR, mixG, mixB) / 100.0, filterType, filterStrength);

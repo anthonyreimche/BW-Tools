@@ -127,6 +127,14 @@ describe("patches", () => {
     expect(bands[`${CONVERT_ID}.band2`]).toBe(0);
   });
 
+  // Every field steps by 1 and core's Slider prints its value raw, so a
+  // target-tool drag or a picked colour must not store a fraction.
+  it("write whole values for every field", () => {
+    expect(fieldPatch("hiHue", 212.7273)).toEqual({ [`${TONE_ID}.hiHue`]: 213 });
+    expect(paramsPatch({ bands: [23.4375, 0, 0, 0, 0, 0, 0, 0] })[`${CONVERT_ID}.band0`]).toBe(23);
+    expect(readParams({ [`${TONE_ID}.paperSat`]: 12.6 }).paperSat).toBe(13);
+  });
+
   it("never write a non-finite value", () => {
     expect(fieldPatch("hiSat", Number.NaN)).toEqual({ [`${TONE_ID}.hiSat`]: 0 });
     expect(fieldPatch("balance", Number.POSITIVE_INFINITY)).toEqual({ [`${TONE_ID}.balance`]: 0 });
