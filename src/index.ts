@@ -10,7 +10,7 @@
 import { convertPhotos, liveConvertDeps, menuLabel, toggleTreatment } from "./actions";
 import { BwPanel } from "./Panel";
 import { BALANCE_KEY, MIX_VIEW_KEY, SETTINGS, asBalanceDirection, asMixView, readBalanceDirection, readMixView } from "./prefs";
-import { EXT_ID, FIELDS, OVERLAY_ID, PANEL_ID, TOGGLE_ACTION, qualified, repairPatch, resetPatch } from "./params";
+import { EXT_ID, FIELDS, KEY, OVERLAY_ID, PANEL_ID, TOGGLE_ACTION, qualified, repairPatch, resetPatch } from "./params";
 import { api, initRuntime } from "./runtime";
 import type { DevelopState, SafelightAPI } from "./safelight";
 import { allStages } from "./stages";
@@ -41,6 +41,8 @@ export function activate(host: SafelightAPI): void {
     defaultDock: { module: "develop", direction: "right", order: 12, width: 280 },
     modules: ["develop"],
     onReset: reset,
+    // Colour or Black & White: one flag per stage, the second written with the first.
+    switch: { param: KEY.convertOn, patch: (on) => ({ [KEY.toneOn]: on ? 1 : 0 }) },
     // The same panel edits a mask's conversion and toning in the Masking
     // panel's Adjust tab. It writes every key of both stages, flags included.
     mask: { component: BwPanel, owns: FIELDS.map(qualified) },

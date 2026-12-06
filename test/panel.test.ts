@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LABEL_BW } from "../src/actions";
-import { BwPanel, colourHint, pressAuto, weightsReadout } from "../src/Panel";
+import { BwPanel, pressAuto, weightsReadout } from "../src/Panel";
 import { DEFAULTS, KEY, paramsPatch, readParams, treatmentPatch, type BwParams } from "../src/params";
 import { initRuntime } from "../src/runtime";
 import type { SafelightAPI } from "../src/safelight";
@@ -9,12 +8,6 @@ import { BAND_COLOURS, BAND_LABELS } from "../src/tables";
 import { elements, fakePanelApi, fakeStore, type FakeElement, type MaskStore, type PanelRig } from "./support/fake-api";
 
 describe("panel text", () => {
-  it("names the live shortcut in Colour, or just the switch when it's unbound", () => {
-    expect(colourHint("V")).toBe("Press V or choose Black & White.");
-    expect(colourHint("Shift+B")).toBe("Press Shift+B or choose Black & White.");
-    expect(colourHint("")).toBe("Choose Black & White to convert this photo.");
-  });
-
   it("shows the Custom response's normalized weights", () => {
     expect(weightsReadout({ ...DEFAULTS, response: 6, mixR: 100, mixG: 60, mixB: 40 })).toBe(
       "Normalized: R 0.50 · G 0.30 · B 0.20",
@@ -85,10 +78,6 @@ const sliderFor = (tree: FakeElement[], key: string) => find(tree, "Slider", (p)
 const buttons = (tree: FakeElement[], text: string) =>
   tree.filter((el) => el.type === "Button" && el.children.includes(text));
 const autoButtons = (tree: FakeElement[]) => tree.filter((el) => el.type === "AutoButton");
-const blackAndWhiteTitle = (tree: FakeElement[]): unknown => {
-  const options = find(tree, "SegmentedControl", () => true).props.options as { value: string; title?: string }[];
-  return options.find((o) => o.value === "bw")?.title;
-};
 const texts = (tree: FakeElement[]) => tree.flatMap((el) => el.children.filter((c) => typeof c === "string"));
 
 describe("BwPanel in the dock", () => {
@@ -99,15 +88,6 @@ describe("BwPanel in the dock", () => {
     rig = fakePanelApi(bwBag({ hiSat: 10 }));
     initRuntime(rig.api);
     initStore();
-  });
-
-  it("names the shortcut in the Black & White option's tooltip in Colour, not in panel text", () => {
-    rig = fakePanelApi({});
-    initRuntime(rig.api);
-    initStore();
-    const tree = render();
-    expect(texts(tree).filter((t) => t.includes("Black & White"))).toEqual([]);
-    expect(blackAndWhiteTitle(tree)).toBe("Press V or choose Black & White.");
   });
 
   it("shows the Custom response's normalized weights in a tooltip, not in panel text", () => {
@@ -217,6 +197,26 @@ describe("BwPanel in the dock", () => {
     initRuntime(rig.api);
     initStore();
     expect(elements(BwPanel())[0].props.style).toEqual({ padding: 12 });
+  });
+
+  // The treatment switch is the panel header's, in the dock and in a mask card.
+  it("draws no treatment switch, title row or Section governing the body of its own", () => {
+    for (const bag of [{}, bwBag()]) {
+      rig = fakePanelApi(bag);
+      initRuntime(rig.api);
+      initStore();
+      const tree = render();
+      expect(tree.filter((el) => el.type === "SegmentedControl" && el.props.value === "colour")).toEqual([]);
+      expect(tree.filter((el) => el.type === "Section" && ("enabled" in el.props || "onEnabledChange" in el.props))).toEqual([]);
+      expect(tree.filter((el) => el.type === "Section" && el.props.title === "Black & White")).toEqual([]);
+    }
+  });
+
+  it("draws the hue sliders' tracks with core's hue gradient, red to red in six steps", () => {
+    const tree = render();
+    const hues = tree.filter((el) => el.type === "Slider" && el.props.label === "Hue");
+    expect(hues.length).toBeGreaterThan(0);
+    for (const s of hues) expect(s.props.trackBackground).toBe('hue:{"stops":7}');
   });
 
   // Core Basic's Auto, and White Balance's pattern for a tool button beside it.
@@ -482,7 +482,7 @@ describe("BwPanel in a mask", () => {
     mount(bwBag({ response: 1 }), bwBag({ response: 5 }));
     expect(find(render(), "Select", (p) => p.ariaLabel === "Response").props.value).toBe("5");
     mount(bwBag(), {});
-    expect(find(render(), "SegmentedControl", () => true).props.value).toBe("colour");
+    expect(readParams(mask.getState().bag).on).toBe(false);
   });
 
   it("writes a slider to the mask and commits it there, leaving the photo alone", () => {
@@ -508,31 +508,13 @@ describe("BwPanel in a mask", () => {
     expect(rig.develop.store.getState().paramBag).toEqual(photo);
   });
 
-  it("switches the mask's treatment, both stages' flags, as one step", () => {
-    const photo = bwBag();
-    mount(photo, {});
-    const treatment = find(render(), "SegmentedControl", () => true);
-    call(treatment, "onChange", "bw");
-    call(treatment, "onChange", "bw");
-    expect(mask.getState().bag).toMatchObject({ [KEY.convertOn]: 1, [KEY.toneOn]: 1 });
-    expect(rig.develop.store.getState().paramBag).toEqual(photo);
-    expect(rig.maskCommits).toEqual([LABEL_BW]);
-  });
-
   // The mask card insets its body already; a second inset narrowed every track
-  // and wrapped the treatment switch.
+  // and wrapped its rows.
   it("adds no inset of its own inside the mask card, in Colour or in Black & White", () => {
     mount(bwBag(), bwBag());
     expect(elements(BwPanel())[0].props.style).toBeUndefined();
     mount(bwBag(), {});
     expect(elements(BwPanel())[0].props.style).toBeUndefined();
-  });
-
-  it("says how to convert inside the mask in a tooltip, without the photo's shortcut", () => {
-    mount(bwBag(), {});
-    const tree = render();
-    expect(texts(tree).filter((t) => t.includes("Black & White"))).toEqual([]);
-    expect(blackAndWhiteTitle(tree)).toBe("Choose Black & White to convert inside this mask.");
   });
 
   it("leaves out Auto and the target tool, so nothing in it reads the photo or arms a canvas tool", () => {

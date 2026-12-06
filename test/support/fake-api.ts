@@ -137,6 +137,7 @@ export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
       ColourField: "ColourField",
       Field: "Field",
       tokens: {},
+      gradients: { hue: (options: unknown) => `hue:${JSON.stringify(options)}` },
     },
     stores: { create: fakeStore, useDevelopStore: develop.store },
     keybindings: { getBinding: () => "V" },

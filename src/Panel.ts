@@ -1,18 +1,17 @@
-// The Develop panel. In Colour treatment it shows the treatment switch (the
-// shortcut is in its tooltip); in Black & White, the conversion, the eight-colour mix
-// (with Auto and the target tool), selective colour and toning. Sliders write
-// the bag live and commit one undo step on release.
+// The Develop panel: the conversion, the eight-colour mix (with Auto and the
+// target tool), selective colour and toning. The treatment switch is the panel
+// header's (index.ts declares it); core hides the body while the photo is in
+// Colour. Sliders write the bag live and commit one undo step on release.
 //
 // It edits whatever useParamScope hands it: the photo's bag in the dock, a
 // mask's in the Masking panel's Adjust tab. Auto and the target tool read the
 // whole photo and write the photo's own mix, so they show only in the dock.
 
 import type { HTMLAttributes, ReactElement } from "react";
-import { LABEL_BW, LABEL_COLOUR, runAuto } from "./actions";
+import { runAuto } from "./actions";
 import { conversionWeights } from "./model";
 import {
   DEFAULTS,
-  TOGGLE_ACTION,
   fieldPatch,
   paramsPatch,
   readParams,
@@ -25,16 +24,8 @@ import { api, h } from "./runtime";
 import { store } from "./store";
 import { BAND_COLOURS, BAND_LABELS, CUSTOM_RESPONSE, FILTERS, MIX_EV, RESPONSES, TONERS } from "./tables";
 
-/** A hue slider's track: the colour wheel unrolled. */
-export const HUE_TRACK =
-  "linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)";
-
-export function colourHint(combo: string): string {
-  return combo ? `Press ${combo} or choose Black & White.` : "Choose Black & White to convert this photo.";
-}
-
-/** A mask's Colour hint: the shortcut toggles the photo, not the mask. */
-export const MASK_COLOUR_HINT = "Choose Black & White to convert inside this mask.";
+/** A hue slider's track: the colour wheel unrolled, red to red in six steps. */
+const hueTrack = (): string => api().ui.gradients.hue({ stops: 7 });
 
 export function weightsReadout(p: BwParams): string {
   const [r, g, b] = conversionWeights(p);
@@ -142,7 +133,7 @@ export function BwPanel(): ReactElement {
         Stack,
         { gap: 2 },
         colourField(label, hueKey, satKey),
-        slider("Hue", hueKey, 0, 360, { track: HUE_TRACK, history: `${name} hue` }),
+        slider("Hue", hueKey, 0, 360, { track: hueTrack(), history: `${name} hue` }),
         slider("Saturation", satKey, 0, 100, { history: `${name} saturation` }),
       ),
     );
@@ -231,31 +222,8 @@ export function BwPanel(): ReactElement {
       },
     });
 
-  const setTreatment = (on: boolean) => {
-    if (on === live().on) return;
-    write(treatmentPatch(on));
-    scope.commit(on ? LABEL_BW : LABEL_COLOUR);
-  };
-
-  const treatment = h(SegmentedControl, {
-    key: "treatment",
-    value: p.on ? "bw" : "colour",
-    size: "sm",
-    options: [
-      { value: "colour", label: "Colour" },
-      {
-        value: "bw",
-        label: "Black & White",
-        title: inMask ? MASK_COLOUR_HINT : colourHint(api().keybindings.getBinding(TOGGLE_ACTION)),
-      },
-    ],
-    onChange: (v: string) => setTreatment(v === "bw"),
-  });
-
   // Inset as core's panels are in the dock; a mask's card insets its own.
   const inset = inMask ? undefined : { padding: 12 };
-
-  if (!p.on) return h(Stack, { gap: 6, style: inset }, treatment);
 
   const custom = p.response === CUSTOM_RESPONSE;
   const weights = custom ? weightsReadout(p) : undefined;
@@ -289,7 +257,6 @@ export function BwPanel(): ReactElement {
   return h(
     Stack,
     { gap: 6, style: inset },
-    treatment,
     h(
       Section,
       { key: "response", title: "Response" },
@@ -346,7 +313,7 @@ export function BwPanel(): ReactElement {
           Stack,
           { gap: 2 },
           colourField("Colour", "keepHue"),
-          slider("Hue", "keepHue", 0, 360, { track: HUE_TRACK }),
+          slider("Hue", "keepHue", 0, 360, { track: hueTrack() }),
           slider("Range", "keepRange", 5, 90),
           slider("Amount", "keepAmount", 0, 100),
         ),

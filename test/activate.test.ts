@@ -89,6 +89,15 @@ describe("activate", () => {
     expect(typeof label === "function" ? label(["a", "b"]) : label).toBe("Convert to Black & White (2)");
   });
 
+  it("declares the panel header's switch on the conversion flag, writing the tone flag with it", () => {
+    const { host, registered } = fakeApi();
+    activate(host);
+    const sw = registered.panels[0].switch;
+    expect(sw?.param).toBe(KEY.convertOn);
+    expect(sw?.patch?.(true, {})).toEqual({ [KEY.toneOn]: 1 });
+    expect(sw?.patch?.(false, {})).toEqual({ [KEY.toneOn]: 0 });
+  });
+
   // A key left out of `owns` would stay in a mask's bag after the panel is
   // removed, and keep that stage's copy running.
   it("offers the panel in masks, owning every key of both stages", () => {
