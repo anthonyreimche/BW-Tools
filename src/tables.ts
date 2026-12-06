@@ -46,6 +46,9 @@ export const FILTERS: readonly FilterDef[] = [
 
 export const BAND_LABELS = ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"] as const;
 
+/** The swatch colours of the eight bands, the HSL panel's. */
+export const BAND_COLOURS = ["#e74c3c", "#e67e22", "#f1c40f", "#2ecc71", "#1abc9c", "#3498db", "#9b59b6", "#e84393"] as const;
+
 // Core HSL's HSL_CENTERS / HSL_DPREV / HSL_DNEXT (shaders.ts), so the eight
 // colours mean what they mean in the HSL panel.
 export const BAND_CENTRES = [0, 30, 60, 120, 180, 240, 280, 320] as const;

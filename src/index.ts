@@ -4,12 +4,12 @@
 // space. Registers the two stages (stages.ts, both maskable), the Develop
 // panel (Panel.ts, which masks can add too), the target tool
 // (TargetOverlay.ts), the V shortcut and the Library right-click converts
-// (actions.ts) and the Balance direction preference (prefs.ts), and keeps the
+// (actions.ts) and the Balance direction and Mix layout preferences (prefs.ts), and keeps the
 // two stages' treatment flags in step.
 
 import { convertPhotos, liveConvertDeps, menuLabel, toggleTreatment } from "./actions";
 import { BwPanel } from "./Panel";
-import { BALANCE_KEY, SETTINGS, asBalanceDirection, readBalanceDirection } from "./prefs";
+import { BALANCE_KEY, MIX_VIEW_KEY, SETTINGS, asBalanceDirection, asMixView, readBalanceDirection, readMixView } from "./prefs";
 import { EXT_ID, FIELDS, OVERLAY_ID, PANEL_ID, TOGGLE_ACTION, qualified, repairPatch, resetPatch } from "./params";
 import { api, initRuntime } from "./runtime";
 import type { DevelopState, SafelightAPI } from "./safelight";
@@ -48,9 +48,12 @@ export function activate(host: SafelightAPI): void {
 
   host.registerSettings(SETTINGS);
   store().getState().setBalanceDirection(readBalanceDirection());
+  store().getState().setMixViewPref(readMixView());
   unfollowPrefs = host.settings.onChange((key, value) => {
     const direction = key === BALANCE_KEY ? asBalanceDirection(value) : null;
     if (direction) store().getState().setBalanceDirection(direction);
+    const mixView = key === MIX_VIEW_KEY ? asMixView(value) : null;
+    if (mixView) store().getState().setMixViewPref(mixView);
   });
 
   host.registerSlot({ id: OVERLAY_ID, slot: "develop-canvas-overlay", component: TargetOverlay, order: 60 });

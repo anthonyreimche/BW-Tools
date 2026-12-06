@@ -5,7 +5,7 @@ import { DEFAULTS, KEY, paramsPatch, readParams, treatmentPatch, type BwParams }
 import { initRuntime } from "../src/runtime";
 import type { SafelightAPI } from "../src/safelight";
 import { initStore, store, type AutoStatus } from "../src/store";
-import { BAND_LABELS } from "../src/tables";
+import { BAND_COLOURS, BAND_LABELS } from "../src/tables";
 import { elements, fakePanelApi, fakeStore, type FakeElement, type MaskStore, type PanelRig } from "./support/fake-api";
 
 describe("panel text", () => {
@@ -254,6 +254,133 @@ describe("BwPanel in the dock", () => {
     expect(store().getState().target).toBe(true);
     call(autoButtons(tree)[0], "onClick");
     expect(rig.renders).toEqual(["p"]);
+  });
+});
+
+describe("the Mix layouts", () => {
+  let rig: PanelRig;
+  const render = () => elements(BwPanel());
+  const swatches = (tree: FakeElement[]) => tree.filter((el) => el.type === "ColourSwatches");
+  const pick = (i: number) => call(find(render(), "ColourSwatches", () => true), "onChange", String(i));
+  const bandSliders = (tree: FakeElement[]) => tree.filter((el) => el.type === "Slider" && String(el.props.key).startsWith("band"));
+  const weight = (tree: FakeElement[]) => find(tree, "Slider", (p) => p.label === "Weight (EV)");
+  const mixHeader = (tree: FakeElement[]) => elements(find(tree, "Section", (p) => p.title === "Mix").props.right);
+  const mixLayout = (tree: FakeElement[]) => find(mixHeader(tree), "SegmentedControl", () => true);
+
+  function mount(bag: Record<string, unknown>, mixViewPref: "full" | "simple" = "simple") {
+    rig = fakePanelApi(bag);
+    initRuntime(rig.api);
+    initStore();
+    store().getState().setMixViewPref(mixViewPref);
+  }
+
+  it("opens on the full eight sliders, with no swatches, until Preferences says otherwise", () => {
+    mount(bwBag(), "full");
+    const tree = render();
+    expect(bandSliders(tree)).toHaveLength(8);
+    expect(swatches(tree)).toEqual([]);
+    expect(tree.filter((el) => el.type === "Slider" && el.props.label === "Weight (EV)")).toEqual([]);
+  });
+
+  it("offers Full and Simple in the Mix header, each explained in a tooltip", () => {
+    mount(bwBag());
+    const control = mixLayout(render());
+    expect(control.props.value).toBe("simple");
+    expect(control.props.options).toEqual([
+      { value: "full", label: "Full", title: expect.any(String) },
+      { value: "simple", label: "Simple", title: expect.any(String) },
+    ]);
+    expect(find(mixHeader(render()), "div", (p) => p.role === "group").props["aria-label"]).toBe("Mix layout");
+  });
+
+  it("shows eight named colour swatches with red marked, and one Weight slider", () => {
+    mount(bwBag({ bands: [20, 0, 0, 0, 0, 50, 0, 0] }));
+    const tree = render();
+    const [row] = swatches(tree);
+    const items = row.props.items as { label: string; colour: string }[];
+    expect(items.map((it) => it.label)).toEqual([...BAND_LABELS]);
+    expect(items.map((it) => it.colour)).toEqual([...BAND_COLOURS]);
+    expect(row.props).toMatchObject({ value: "0", ariaLabel: "Colour" });
+    expect(bandSliders(tree)).toEqual([]);
+    expect(weight(tree).props).toMatchObject({ min: -2, max: 2, step: 0.02, defaultValue: 0, value: 0.4 });
+    expect(tree.filter((el) => el.type === "Slider" && el.props.label === "Strength")).toEqual([]);
+  });
+
+  it("names the chosen colour in the Weight slider's accessible name", () => {
+    mount(bwBag());
+    expect(weight(render()).props.ariaLabel).toBe("Red weight");
+    pick(5);
+    expect(weight(render()).props.ariaLabel).toBe(`${BAND_LABELS[5]} weight`);
+  });
+
+  it("picks a colour with its swatch and shows that colour's weight in stops", () => {
+    mount(bwBag({ bands: [20, 0, 0, 0, 0, 50, 0, -100] }));
+    pick(5);
+    expect(store().getState().mixColour).toBe(5);
+    const tree = render();
+    expect(swatches(tree)[0].props.value).toBe("5");
+    expect(weight(tree).props.value).toBe(1);
+    pick(7);
+    expect(weight(render()).props.value).toBe(-2);
+  });
+
+  it("writes the weight as the colour's mix value, 1 EV being 50, and commits under the colour", () => {
+    mount(bwBag({ bands: [10, 0, 0, 0, 0, 0, 0, 0] }));
+    pick(2);
+    const tree = render();
+    call(weight(tree), "onChange", 1.5);
+    call(weight(tree), "onCommit");
+    expect(readParams(rig.develop.store.getState().paramBag).bands).toEqual([10, 0, 75, 0, 0, 0, 0, 0]);
+    expect(rig.develop.commits.map((c) => c.label)).toEqual(["Black & White yellow mix"]);
+  });
+
+  it("never stores a negative zero, and keeps whole mix steps for an off-step weight", () => {
+    mount(bwBag());
+    const tree = render();
+    call(weight(tree), "onChange", -0.004);
+    expect(Object.is(readParams(rig.develop.store.getState().paramBag).bands[0], -0)).toBe(false);
+    call(weight(tree), "onChange", 0.61);
+    expect(readParams(rig.develop.store.getState().paramBag).bands[0]).toBe(31);
+  });
+
+  it("shows the same mix in both layouts", () => {
+    mount(bwBag({ bands: [0, 0, 0, 0, 0, 0, 0, 40] }));
+    pick(7);
+    expect(weight(render()).props.value).toBe(0.8);
+    call(mixLayout(render()), "onChange", "full");
+    expect(bandSliders(render())[7].props.value).toBe(40);
+  });
+
+  it("switches layout from the header for the session, and follows Preferences until then", () => {
+    mount(bwBag());
+    call(mixLayout(render()), "onChange", "full");
+    expect(bandSliders(render())).toHaveLength(8);
+    store().getState().setMixViewPref("simple");
+    expect(swatches(render())).toHaveLength(1);
+    call(mixLayout(render()), "onChange", "full");
+    store().getState().setMixViewPref("full");
+    store().getState().setMixViewPref("simple");
+    expect(swatches(render())).toHaveLength(1);
+  });
+
+  it("keeps Auto and Target above the simple view, in the dock only", () => {
+    mount(bwBag());
+    expect(autoButtons(render())).toHaveLength(1);
+    expect(buttons(render(), "Target")).toHaveLength(1);
+    rig.inMask(bwBag());
+    expect(autoButtons(render())).toEqual([]);
+    expect(swatches(render())).toHaveLength(1);
+  });
+
+  it("edits a mask's own mix from the simple view", () => {
+    mount(bwBag({ bands: [5, 5, 5, 5, 5, 5, 5, 5] }));
+    const mask = rig.inMask(bwBag());
+    const tree = render();
+    call(weight(tree), "onChange", -1);
+    call(weight(tree), "onCommit");
+    expect(readParams(mask.getState().bag).bands[0]).toBe(-50);
+    expect(readParams(rig.develop.store.getState().paramBag).bands[0]).toBe(5);
+    expect(rig.maskCommits).toEqual(["Black & White red mix"]);
   });
 });
 

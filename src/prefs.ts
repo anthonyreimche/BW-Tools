@@ -1,4 +1,5 @@
-// Preferences ▸ Black & White. Balance's direction only turns the slider
+// Preferences ▸ Black & White. The Mix layout is which of the two views of the
+// same eight colour weights the panel opens on. Balance's direction only turns the slider
 // round: the stored value keeps one meaning (positive moves the split toward
 // the highlights, so the Shadows colour covers more of the tones), so an edit
 // renders the same on every machine and in export.
@@ -12,10 +13,29 @@ export type BalanceDirection = "shadows" | "highlights";
 
 export const BALANCE_DEFAULT: BalanceDirection = "shadows";
 
+export const MIX_VIEW_KEY = "mixView";
+
+/** "full": a slider for each of the eight colours. "simple": a row of colour
+ *  swatches and one Weight slider, in stops, for the colour picked. */
+export type MixView = "full" | "simple";
+
+export const MIX_VIEW_DEFAULT: MixView = "full";
+
 export const SETTINGS: SettingsContribution = {
   title: "Black & White",
-  keywords: ["split toning", "balance", "toning"],
+  keywords: ["split toning", "balance", "toning", "mix", "colour mix"],
   fields: [
+    {
+      key: MIX_VIEW_KEY,
+      label: "Mix layout",
+      hint: "Full shows a slider for each of the eight colours; Simple shows a row of colour swatches and one Weight slider, in stops, for the colour picked. Both edit the same mix.",
+      type: "select",
+      default: MIX_VIEW_DEFAULT,
+      options: [
+        { value: "full", label: "Full" },
+        { value: "simple", label: "Simple" },
+      ],
+    },
     {
       key: BALANCE_KEY,
       label: "Split-toning Balance",
@@ -32,6 +52,14 @@ export const SETTINGS: SettingsContribution = {
 
 export function asBalanceDirection(value: unknown): BalanceDirection | null {
   return value === "shadows" || value === "highlights" ? value : null;
+}
+
+export function asMixView(value: unknown): MixView | null {
+  return value === "full" || value === "simple" ? value : null;
+}
+
+export function readMixView(): MixView {
+  return asMixView(api().settings.get<unknown>(MIX_VIEW_KEY, MIX_VIEW_DEFAULT)) ?? MIX_VIEW_DEFAULT;
 }
 
 export function readBalanceDirection(): BalanceDirection {

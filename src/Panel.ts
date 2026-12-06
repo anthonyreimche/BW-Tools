@@ -20,10 +20,10 @@ import {
   type BwParams,
   type NumericKey,
 } from "./params";
-import { balanceTitle } from "./prefs";
+import { balanceTitle, type MixView } from "./prefs";
 import { api, h } from "./runtime";
 import { store } from "./store";
-import { BAND_LABELS, CUSTOM_RESPONSE, FILTERS, RESPONSES, TONERS } from "./tables";
+import { BAND_COLOURS, BAND_LABELS, CUSTOM_RESPONSE, FILTERS, MIX_EV, RESPONSES, TONERS } from "./tables";
 
 /** A hue slider's track: the colour wheel unrolled. */
 export const HUE_TRACK =
@@ -61,13 +61,15 @@ type Choice = "response" | "filterType" | "toner";
 
 export function BwPanel(): ReactElement {
   const { Slider, AutoButton, PickerIcon } = api().components;
-  const { Button, Select, SegmentedControl, Section, Row, Stack, ColourField } = api().ui;
+  const { Button, Select, SegmentedControl, Section, Row, Stack, ColourField, ColourSwatches } = api().ui;
   const scope = api().develop.useParamScope();
   const inMask = scope.maskId !== null;
   const photoId = api().stores.useDevelopStore((s) => s.photoId);
   const target = store()((s) => s.target);
   const auto = store()((s) => s.auto);
   const balanceDirection = store()((s) => s.balanceDirection);
+  const mixView = store()((s) => s.mixViewPick ?? s.mixViewPref);
+  const mixColour = store()((s) => s.mixColour);
   const p = readParams(scope.getParams());
 
   // Drags outrun React's renders, so a change that builds on the current
@@ -146,6 +148,12 @@ export function BwPanel(): ReactElement {
     );
   };
 
+  const writeBand = (i: number, v: number) => {
+    const bands = [...live().bands];
+    bands[i] = v;
+    write(paramsPatch({ bands }));
+  };
+
   const bandSlider = (label: string, i: number) =>
     h(Slider, {
       key: `band${i}`,
@@ -155,13 +163,55 @@ export function BwPanel(): ReactElement {
       max: 100,
       step: 1,
       defaultValue: 0,
-      onChange: (v: number) => {
-        const bands = [...live().bands];
-        bands[i] = v;
-        write(paramsPatch({ bands }));
-      },
+      onChange: (v: number) => writeBand(i, v),
       onCommit: () => commit(`${label.toLowerCase()} mix`),
     });
+
+  // A band's value is stops at full chroma in hundredths of MIX_EV; the
+  // slider shows the stops, rounded so a value off the step never shows a
+  // float's tail, and a zero is never -0.
+  const bandStops = (i: number) => Math.round(p.bands[i] * MIX_EV) / 100 || 0;
+
+  const swatches = h(ColourSwatches, {
+    key: "swatches",
+    ariaLabel: "Colour",
+    items: BAND_LABELS.map((label, i) => ({ id: String(i), label, colour: BAND_COLOURS[i] })),
+    value: String(mixColour),
+    onChange: (id: string) => store().getState().setMixColour(Number(id)),
+  });
+
+  const weightSlider = h(Slider, {
+    key: "weight",
+    label: "Weight (EV)",
+    ariaLabel: `${BAND_LABELS[mixColour]} weight`,
+    title: "How many stops this colour lightens (positive) or darkens (negative) in grey, at full saturation",
+    value: bandStops(mixColour),
+    min: -MIX_EV,
+    max: MIX_EV,
+    step: MIX_EV / 100,
+    defaultValue: 0,
+    onChange: (v: number) => writeBand(mixColour, Math.round((v / MIX_EV) * 100) || 0),
+    onCommit: () => commit(`${BAND_LABELS[mixColour].toLowerCase()} mix`),
+  });
+
+  const mixLayoutOptions: { value: MixView; label: string; title: string }[] = [
+    { value: "full", label: "Full", title: "A slider for each of the eight colours" },
+    { value: "simple", label: "Simple", title: "Pick a colour, then set its weight in stops" },
+  ];
+
+  const mixLayout = h<HTMLAttributes<HTMLDivElement>>(
+    "div",
+    { role: "group", "aria-label": "Mix layout" },
+    h(SegmentedControl, {
+      size: "sm",
+      value: mixView,
+      options: mixLayoutOptions,
+      onChange: (v: string) => {
+        const picked = mixLayoutOptions.find((o) => o.value === v);
+        if (picked) store().getState().pickMixView(picked.value);
+      },
+    }),
+  );
 
   // The Section a choice opens is its heading; a Field label would stack a
   // second heading in the same look right under it.
@@ -276,12 +326,14 @@ export function BwPanel(): ReactElement {
     ),
     h(
       Section,
-      { key: "mix", title: "Mix" },
+      { key: "mix", title: "Mix", right: mixLayout },
       h(
         Stack,
         { gap: 4 },
         mixTools,
-        group("bands", "Mix", h(Stack, { gap: 2 }, ...BAND_LABELS.map((label, i) => bandSlider(label, i)))),
+        mixView === "simple"
+          ? h(Stack, { gap: 4 }, swatches, group("bands", "Mix", weightSlider))
+          : group("bands", "Mix", h(Stack, { gap: 2 }, ...BAND_LABELS.map((label, i) => bandSlider(label, i)))),
       ),
     ),
     h(

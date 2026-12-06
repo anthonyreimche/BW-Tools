@@ -29,7 +29,11 @@ Colour is untouched.
   HSL panel). Each lightens or darkens that colour in grey by up to 2 stops at
   ±100, more for saturated colours and not at all for greys. **Auto** sets the
   eight so the photo's colour contrast survives in grey. **Target** lets you
-  drag up or down over a colour in the photo to do the same by hand.
+  drag up or down over a colour in the photo to do the same by hand. The
+  header's **Full / Simple** switch picks the layout: Full is the eight sliders;
+  Simple is a row of colour swatches and one **Weight (EV)** slider, in stops,
+  for the colour picked. Both edit the same eight values, and Preferences ▸
+  Black & White picks the one the panel opens on.
 - **Selective colour**: keep one hue in colour (Colour, Hue, Range, Amount).
   The kept colour takes the brightness the B&W conversion gives it. The
   **Colour** field opens a hue picker, and its eyedropper picks the hue from

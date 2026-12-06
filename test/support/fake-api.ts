@@ -128,6 +128,7 @@ export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
     components: { Slider: "Slider", AutoButton: "AutoButton", PickerIcon: "PickerIcon" },
     ui: {
       Button: "Button",
+      ColourSwatches: "ColourSwatches",
       Select: "Select",
       SegmentedControl: "SegmentedControl",
       Section: "Section",

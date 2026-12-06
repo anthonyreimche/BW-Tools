@@ -170,6 +170,34 @@ describe("activate", () => {
     expect(prefListeners.size).toBe(0);
   });
 
+  it("registers the Mix layout preference, opening on the full eight sliders", () => {
+    const { host, registered } = fakeApi();
+    activate(host);
+    const field = registered.settings[0].fields.find((f) => f.key === "mixView");
+    expect(field).toMatchObject({
+      type: "select",
+      default: "full",
+      options: [
+        { value: "full", label: "Full" },
+        { value: "simple", label: "Simple" },
+      ],
+    });
+    expect(store().getState().mixViewPref).toBe("full");
+  });
+
+  it("reads the stored Mix layout, follows changes, and a change replaces a layout picked earlier", () => {
+    const { host, prefs, setPref } = fakeApi();
+    prefs.set("mixView", "simple");
+    activate(host);
+    expect(store().getState().mixViewPref).toBe("simple");
+    store().getState().pickMixView("full");
+    setPref("mixView", "full");
+    expect(store().getState().mixViewPref).toBe("full");
+    expect(store().getState().mixViewPick).toBeNull();
+    setPref("mixView", "sideways");
+    expect(store().getState().mixViewPref).toBe("full");
+  });
+
   it("drops the stages and the overlay, ends the target tool, and stops repairing on deactivate", () => {
     const { host, registered, dev } = fakeApi();
     activate(host);
