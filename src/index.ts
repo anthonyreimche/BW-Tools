@@ -24,7 +24,7 @@ let unfollowPrefs: (() => void) | null = null;
 function reset(): void {
   const dev = api().stores.useDevelopStore.getState();
   dev.setDynParams(resetPatch());
-  void dev.commitEdit("Black & White reset");
+  void dev.commitEdit("Black & White reset", { detail: "All settings" });
 }
 
 export function activate(host: SafelightAPI): void {

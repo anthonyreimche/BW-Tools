@@ -32,6 +32,7 @@ describe("toggleTreatment", () => {
     toggleTreatment(deps);
     expect(dev.store.getState().paramBag).toMatchObject(treatmentPatch(false));
     expect(dev.commits.map((c) => c.label)).toEqual([LABEL_BW, LABEL_COLOUR]);
+    expect(dev.commits.map((c) => c.detail)).toEqual(["On", "Off"]);
   });
 });
 
@@ -73,7 +74,7 @@ describe("convertPhotos", () => {
     const result = await convertPhotos(["a", "b"], true, deps(dev));
     expect(result).toEqual({ converted: ["a"], failed: [] });
     expect(isOn(dev.saved.get("a")!)).toBe(true);
-    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW }]);
+    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW, detail: "On" }]);
     expect(dev.loads).toEqual([["a", 6500], ["b", 6500], ["open", 5000]]);
     expect(dev.store.getState().photoId).toBe("open");
   });
@@ -105,7 +106,7 @@ describe("convertPhotos", () => {
     release();
     expect(await first).toEqual({ converted: ["a"], failed: [] });
     expect(dev.loads.map(([id]) => id)).toEqual(["a", "open"]);
-    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW }]);
+    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW, detail: "On" }]);
   });
 
   it("frees the run slot when a run throws", async () => {
@@ -130,7 +131,7 @@ describe("convertPhotos", () => {
     });
     expect(await convertPhotos(["a", "b"], true, d)).toEqual({ converted: ["a"], failed: [] });
     expect(dev.loads.map(([id]) => id)).toEqual(["a", "foreign"]);
-    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW }]);
+    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW, detail: "On" }]);
     expect(dev.store.getState().photoId).toBe("foreign");
   });
 
@@ -153,7 +154,7 @@ describe("convertPhotos", () => {
     });
     expect(await convertPhotos(["a", "b", "c"], true, deps(dev))).toEqual({ converted: ["a"], failed: [] });
     expect(dev.loads.map(([id]) => id)).toEqual(["a", "b"]);
-    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW }]);
+    expect(dev.commits).toEqual([{ photoId: "a", label: LABEL_BW, detail: "On" }]);
     expect(dev.store.getState().photoId).toBe("elsewhere");
   });
 
@@ -224,6 +225,7 @@ describe("runAuto", () => {
     const frame = twoColourFrame();
     expect(await runAuto({ develop: dev.store, render: async () => frame })).toBe(true);
     expect(dev.commits.map((c) => c.label)).toEqual(["Black & White Auto"]);
+    expect(dev.commits[0].detail).toMatch(/^Red -?\d+ · Orange -?\d+ · .* · Magenta -?\d+$/);
     expect(Object.keys(dev.store.getState().paramBag).filter((k) => k.startsWith(`${CONVERT_ID}.band`)).length).toBe(8);
     expect(readParams(dev.store.getState().paramBag).bands.some((b) => b !== 0)).toBe(true);
   });

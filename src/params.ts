@@ -6,7 +6,8 @@
 // that arrived with only one (a preset saved from one stage's keys).
 
 import type { ConvertParams, ToneParams } from "./model";
-import { BAND_LABELS } from "./tables";
+import type { ParamDisplay } from "./safelight";
+import { BAND_LABELS, FILTERS, RESPONSES, TONERS } from "./tables";
 
 export const EXT_ID = "black-and-white";
 export const CONVERT_ID = `${EXT_ID}.convert`;
@@ -27,6 +28,7 @@ export interface FieldSpec {
   min: number;
   max: number;
   label: string;
+  display?: ParamDisplay;
 }
 
 export type NumericKey = Exclude<keyof BwParams, "on" | "bands">;
@@ -39,8 +41,9 @@ function spec(
   max: number,
   label: string,
   type: FieldSpec["type"] = "float",
+  display?: ParamDisplay,
 ): FieldSpec {
-  return { stage, key, type, def, min, max, label };
+  return { stage, key, type, def, min, max, label, ...(display ? { display } : {}) };
 }
 
 const ON_CONVERT = spec("convert", "on", 0, 0, 1, "Black & White");
@@ -48,8 +51,8 @@ const ON_TONE = spec("tone", "on", 0, 0, 1, "Black & White");
 const BAND_FIELDS = BAND_LABELS.map((label, i) => spec("convert", `band${i}`, 0, -100, 100, label));
 
 const NUMERIC: { readonly [K in NumericKey]: FieldSpec } = {
-  response: spec("convert", "response", 0, 0, 6, "Response", "int"),
-  filterType: spec("convert", "filterType", 0, 0, 8, "Filter", "int"),
+  response: spec("convert", "response", 0, 0, 6, "Response", "int", { options: RESPONSES.map((r) => r.label) }),
+  filterType: spec("convert", "filterType", 0, 0, 8, "Filter", "int", { options: FILTERS.map((f) => f.label) }),
   filterStrength: spec("convert", "filterStrength", 100, 0, 100, "Filter strength"),
   mixR: spec("convert", "mixR", 21, -200, 200, "Custom red"),
   mixG: spec("convert", "mixG", 72, -200, 200, "Custom green"),
@@ -57,7 +60,7 @@ const NUMERIC: { readonly [K in NumericKey]: FieldSpec } = {
   keepHue: spec("convert", "keepHue", 0, 0, 360, "Keep hue"),
   keepRange: spec("convert", "keepRange", 30, 5, 90, "Keep range"),
   keepAmount: spec("convert", "keepAmount", 0, 0, 100, "Keep amount"),
-  toner: spec("tone", "toner", 0, 0, 7, "Toner", "int"),
+  toner: spec("tone", "toner", 0, 0, 7, "Toner", "int", { options: TONERS.map((t) => t.label) }),
   tonerStrength: spec("tone", "tonerStrength", 100, 0, 100, "Toner strength"),
   hiHue: spec("tone", "hiHue", 40, 0, 360, "Highlights hue"),
   hiSat: spec("tone", "hiSat", 0, 0, 100, "Highlights saturation"),

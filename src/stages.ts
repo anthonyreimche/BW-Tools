@@ -12,6 +12,7 @@ export function stageUniforms(stage: FieldSpec["stage"]): UniformDeclaration[] {
     default: f.def,
     range: { min: f.min, max: f.max, step: 1 },
     label: f.label,
+    ...(f.display ? { display: f.display } : {}),
   }));
 }
 

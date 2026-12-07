@@ -182,10 +182,10 @@ describe("BwPanel in the dock", () => {
     call(find(tree, "Select", (p) => p.ariaLabel === "Filter"), "onChange", "4");
     call(find(tree, "Select", (p) => p.ariaLabel === "Toner"), "onChange", "7");
     expect(readParams(rig.develop.store.getState().paramBag)).toMatchObject({ response: 3, filterType: 4, toner: 7 });
-    expect(rig.develop.commits.map((c) => c.label)).toEqual([
-      "Black & White response: Orthochromatic",
-      "Black & White filter: Red (#25)",
-      "Black & White toner: Split (selenium + sepia)",
+    expect(rig.develop.commits).toEqual([
+      { photoId: expect.anything(), label: "Black & White response", detail: "Orthochromatic" },
+      { photoId: expect.anything(), label: "Black & White filter", detail: "Red (#25)" },
+      { photoId: expect.anything(), label: "Black & White toner", detail: "Split (selenium + sepia)" },
     ]);
   });
 
@@ -572,6 +572,7 @@ describe("colour fields", () => {
     call(f, "onCommit");
     expect(readParams(rig.develop.store.getState().paramBag)).toMatchObject({ shHue: 210, shSat: 50, hiHue: 30, hiSat: 20 });
     expect(rig.develop.commits.map((c) => c.label)).toEqual(["Black & White shadows colour"]);
+    expect(rig.develop.commits[0].detail).toBe("Hue 210° · Saturation 50");
   });
 
   it("writes a paper colour to the paper's own keys", () => {
@@ -597,7 +598,7 @@ describe("colour fields", () => {
     call(f, "onCommit");
     expect(readParams(mask.getState().bag)).toMatchObject({ hiHue: 15, hiSat: 40 });
     expect(rig.develop.store.getState().paramBag).not.toEqual(photo);
-    expect(rig.maskCommits).toEqual(["Black & White highlights colour"]);
+    expect(rig.maskCommits).toEqual(["Black & White highlights colour: Hue 15° · Saturation 40"]);
     expect(rig.develop.commits).toEqual([]);
   });
 });

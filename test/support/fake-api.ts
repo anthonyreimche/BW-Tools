@@ -28,7 +28,7 @@ export function fakeStore<T extends object>(init: StateCreator<T> | Partial<T>):
 export interface FakeDevelop {
   store: AppStore<DevelopState>;
   /** commitEdit labels, in order, with the photo they committed. */
-  commits: { photoId: string | null; label: string }[];
+  commits: { photoId: string | null; label: string; detail?: string }[];
   /** loadEdit calls: [photoId, asShotTemperature]. */
   loads: [string, number | undefined][];
   /** Saved bags per photo; loadEdit reads them, commitEdit writes them. */
@@ -47,9 +47,9 @@ export function fakeDevelop(saved = new Map<string, Record<string, unknown>>(), 
     paramBag: {},
     histogram: null,
     setDynParams: (patch) => store.setState((s) => ({ paramBag: { ...s.paramBag, ...patch } })),
-    commitEdit: async (label) => {
+    commitEdit: async (label, options) => {
       const s = store.getState();
-      commits.push({ photoId: s.photoId, label });
+      commits.push({ photoId: s.photoId, label, ...(options?.detail ? { detail: options.detail } : {}) });
       if (s.photoId) saved.set(s.photoId, s.paramBag);
     },
     loadEdit: async (photoId, asShot) => {
@@ -106,14 +106,14 @@ export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
     getParam: (key) => develop.store.getState().paramBag[key],
     getParams: () => develop.store.getState().paramBag,
     setParams: (patch) => develop.store.getState().setDynParams(patch),
-    commit: (label) => void develop.store.getState().commitEdit(label),
+    commit: (label, options) => void develop.store.getState().commitEdit(label, options),
   };
   const maskScope = (m: MaskStore): ParamScope => ({
     maskId: "mask-1",
     getParam: (key) => m.getState().bag[key],
     getParams: () => m.getState().bag,
     setParams: (patch) => m.setState((s) => ({ bag: { ...s.bag, ...patch } })),
-    commit: (label) => void maskCommits.push(label),
+    commit: (label, options) => void maskCommits.push(options?.detail ? `${label}: ${options.detail}` : label),
   });
   const api = {
     version: 1,

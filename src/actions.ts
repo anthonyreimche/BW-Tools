@@ -11,6 +11,7 @@ import { isOn, paramsPatch, readParams, treatmentPatch } from "./params";
 import { api } from "./runtime";
 import type { AppStore, DevelopState } from "./safelight";
 import { AUTO_LONG_EDGE, renderOriginal } from "./sample";
+import { BAND_LABELS } from "./tables";
 
 export const LABEL_BW = "Black & White";
 export const LABEL_COLOUR = "Colour";
@@ -34,7 +35,7 @@ export function toggleTreatment(deps: ToggleDeps = liveToggleDeps()): void {
   if (!s.photoId) return;
   const on = !isOn(s.paramBag);
   s.setDynParams(treatmentPatch(on));
-  void s.commitEdit(on ? LABEL_BW : LABEL_COLOUR);
+  void s.commitEdit(on ? LABEL_BW : LABEL_COLOUR, { detail: on ? "On" : "Off" });
 }
 
 export interface ConvertDeps {
@@ -108,7 +109,7 @@ export async function convertPhotos(
           expected = id;
           if (isOn(s.paramBag) !== on) {
             s.setDynParams(treatmentPatch(on));
-            await s.commitEdit(on ? LABEL_BW : LABEL_COLOUR);
+            await s.commitEdit(on ? LABEL_BW : LABEL_COLOUR, { detail: on ? "On" : "Off" });
             converted.push(id);
           }
         } catch {
@@ -164,7 +165,8 @@ export async function runAuto(deps: AutoDeps = liveAutoDeps()): Promise<boolean>
   if (!frame) return false;
   const s = deps.develop.getState();
   if (s.photoId !== photoId) return false;
-  s.setDynParams(paramsPatch({ bands: autoBands(frame, readParams(s.paramBag)) }));
-  await s.commitEdit("Black & White Auto");
+  const bands = autoBands(frame, readParams(s.paramBag));
+  s.setDynParams(paramsPatch({ bands }));
+  await s.commitEdit("Black & White Auto", { detail: BAND_LABELS.map((name, i) => `${name} ${bands[i]}`).join(" · ") });
   return true;
 }

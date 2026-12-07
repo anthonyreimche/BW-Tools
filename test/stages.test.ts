@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CONVERT_GLSL, CONVERT_HELPERS, TONE_GLSL, TONE_HELPERS } from "../src/glsl";
 import { CONVERT_ID, FIELDS, TONE_ID } from "../src/params";
+import { FILTERS, RESPONSES, TONERS } from "../src/tables";
 import { allStages, convertStage, stageUniforms, toneStage } from "../src/stages";
 
 describe("stages", () => {
@@ -68,8 +69,17 @@ describe("stages", () => {
           default: f.def,
           range: { min: f.min, max: f.max, step: 1 },
           label: f.label,
+          ...(f.display ? { display: f.display } : {}),
         })),
       );
     }
+  });
+
+  it("names each choice the way its Select does", () => {
+    const display = (stage: ReturnType<typeof convertStage>, key: string) => stage.uniforms.find((u) => u.key === key)?.display;
+    expect(display(convertStage(), "response")).toEqual({ options: RESPONSES.map((r) => r.label) });
+    expect(display(convertStage(), "filterType")).toEqual({ options: FILTERS.map((f) => f.label) });
+    expect(display(toneStage(), "toner")).toEqual({ options: TONERS.map((t) => t.label) });
+    expect(display(convertStage(), "response")?.options?.[5]).toBe("Infrared");
   });
 });

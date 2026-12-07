@@ -255,7 +255,7 @@ function p(e) {
 //#endregion
 //#region src/params.ts
 var m = "black-and-white", h = `${m}.convert`, g = `${m}.tone`, _ = `${m}.panel`, v = `${m}.target`, y = `${m}.toggle`;
-function b(e, t, n, r, i, a, o = "float") {
+function b(e, t, n, r, i, a, o = "float", s) {
 	return {
 		stage: e,
 		key: t,
@@ -263,12 +263,13 @@ function b(e, t, n, r, i, a, o = "float") {
 		def: n,
 		min: r,
 		max: i,
-		label: a
+		label: a,
+		...s ? { display: s } : {}
 	};
 }
 var x = b("convert", "on", 0, 0, 1, "Black & White"), S = b("tone", "on", 0, 0, 1, "Black & White"), C = r.map((e, t) => b("convert", `band${t}`, 0, -100, 100, e)), w = {
-	response: b("convert", "response", 0, 0, 6, "Response", "int"),
-	filterType: b("convert", "filterType", 0, 0, 8, "Filter", "int"),
+	response: b("convert", "response", 0, 0, 6, "Response", "int", { options: t.map((e) => e.label) }),
+	filterType: b("convert", "filterType", 0, 0, 8, "Filter", "int", { options: n.map((e) => e.label) }),
 	filterStrength: b("convert", "filterStrength", 100, 0, 100, "Filter strength"),
 	mixR: b("convert", "mixR", 21, -200, 200, "Custom red"),
 	mixG: b("convert", "mixG", 72, -200, 200, "Custom green"),
@@ -276,7 +277,7 @@ var x = b("convert", "on", 0, 0, 1, "Black & White"), S = b("tone", "on", 0, 0, 
 	keepHue: b("convert", "keepHue", 0, 0, 360, "Keep hue"),
 	keepRange: b("convert", "keepRange", 30, 5, 90, "Keep range"),
 	keepAmount: b("convert", "keepAmount", 0, 0, 100, "Keep amount"),
-	toner: b("tone", "toner", 0, 0, 7, "Toner", "int"),
+	toner: b("tone", "toner", 0, 0, 7, "Toner", "int", { options: c.map((e) => e.label) }),
 	tonerStrength: b("tone", "tonerStrength", 100, 0, 100, "Toner strength"),
 	hiHue: b("tone", "hiHue", 40, 0, 360, "Highlights hue"),
 	hiSat: b("tone", "hiSat", 0, 0, 100, "Highlights saturation"),
@@ -613,7 +614,7 @@ function Te(e = we()) {
 	let t = e.develop.getState();
 	if (!t.photoId) return;
 	let n = !R(t.paramBag);
-	t.setDynParams(P(n)), t.commitEdit(n ? xe : Se);
+	t.setDynParams(P(n)), t.commitEdit(n ? xe : Se, { detail: n ? "On" : "Off" });
 }
 function Ee() {
 	let e = J(), t = e.stores.useCatalogStore, n = (e) => t.getState().photos.find((t) => t.id === e);
@@ -656,7 +657,7 @@ async function De(e, t, n) {
 						o = !1;
 						break;
 					}
-					a = c, R(e.paramBag) !== t && (e.setDynParams(P(t)), await e.commitEdit(t ? xe : Se), r.push(c));
+					a = c, R(e.paramBag) !== t && (e.setDynParams(P(t)), await e.commitEdit(t ? xe : Se, { detail: t ? "On" : "Off" }), r.push(c));
 				} catch {
 					i.push(c);
 				}
@@ -694,8 +695,10 @@ async function Ae(e = ke()) {
 		return !1;
 	}
 	if (!n) return !1;
-	let r = e.develop.getState();
-	return r.photoId === t && (r.setDynParams(F({ bands: pe(n, N(r.paramBag)) })), await r.commitEdit("Black & White Auto"), !0);
+	let i = e.develop.getState();
+	if (i.photoId !== t) return !1;
+	let a = pe(n, N(i.paramBag));
+	return i.setDynParams(F({ bands: a })), await i.commitEdit("Black & White Auto", { detail: r.map((e, t) => `${e} ${a[t]}`).join(" · ") }), !0;
 }
 //#endregion
 //#region src/prefs.ts
@@ -800,7 +803,7 @@ async function We(e = Ae) {
 	});
 }
 function Ge() {
-	let { Slider: e, AutoButton: a, PickerIcon: o } = J().components, { Button: s, Select: l, SegmentedControl: u, Section: d, Row: f, Stack: p, ColourField: m, ColourSwatches: h } = J().ui, g = J().develop.useParamScope(), _ = g.maskId !== null, v = J().stores.useDevelopStore((e) => e.photoId), y = $()((e) => e.target), b = $()((e) => e.auto), x = $()((e) => e.balanceDirection), S = $()((e) => e.mixViewPick ?? e.mixViewPref), C = $()((e) => e.mixColour), w = N(g.getParams()), T = () => N(g.getParams()), E = (e) => g.setParams(e), D = (e) => g.commit(`Black & White ${e}`), O = (t, n, r, i, { track: a, history: o = t.toLowerCase(), title: s, reversed: c = !1 } = {}) => {
+	let { Slider: e, AutoButton: a, PickerIcon: o } = J().components, { Button: s, Select: l, SegmentedControl: u, Section: d, Row: f, Stack: p, ColourField: m, ColourSwatches: h } = J().ui, g = J().develop.useParamScope(), _ = g.maskId !== null, v = J().stores.useDevelopStore((e) => e.photoId), y = $()((e) => e.target), b = $()((e) => e.auto), x = $()((e) => e.balanceDirection), S = $()((e) => e.mixViewPick ?? e.mixViewPref), C = $()((e) => e.mixColour), w = N(g.getParams()), T = () => N(g.getParams()), E = (e) => g.setParams(e), D = (e, t) => g.commit(`Black & White ${e}`, t ? { detail: t } : void 0), O = (t, n, r, i, { track: a, history: o = t.toLowerCase(), title: s, reversed: c = !1 } = {}) => {
 		let l = (e) => (c ? -e : e) || 0;
 		return Y(e, {
 			key: n,
@@ -830,7 +833,10 @@ function Ge() {
 			...I(t, e.hue),
 			...n && e.saturation !== void 0 ? I(n, e.saturation) : {}
 		}),
-		onCommit: () => D(n ? `${e.toLowerCase()} colour` : "hue")
+		onCommit: () => {
+			let r = T();
+			n ? D(`${e.toLowerCase()} colour`, `Hue ${r[t]}° · Saturation ${r[n]}`) : D("hue");
+		}
 	}), M = (e, t, n, r) => {
 		let i = t.toLowerCase();
 		return k(e, t, Y(p, { gap: 2 }, j(t, n, r), O("Hue", n, 0, 360, {
@@ -902,7 +908,7 @@ function Ge() {
 		})),
 		onChange: (n) => {
 			let i = Number(n);
-			i !== T()[t] && (E(I(t, i)), D(`${e.toLowerCase()}: ${r[i]?.label ?? n}`));
+			i !== T()[t] && (E(I(t, i)), D(e.toLowerCase(), r[i]?.label ?? n));
 		}
 	}), ie = _ ? void 0 : { padding: 12 }, H = w.response === 6, U = H ? Ue(w) : void 0, W = _ ? null : Y(f, {
 		key: "tools",
@@ -1051,7 +1057,8 @@ function lt(e) {
 			max: e.max,
 			step: 1
 		},
-		label: e.label
+		label: e.label,
+		...e.display ? { display: e.display } : {}
 	}));
 }
 function ut() {
@@ -1180,7 +1187,7 @@ function St() {
 var Ct = null, wt = null, Tt = null;
 function Et() {
 	let e = J().stores.useDevelopStore.getState();
-	e.setDynParams(L()), e.commitEdit("Black & White reset");
+	e.setDynParams(L()), e.commitEdit("Black & White reset", { detail: "All settings" });
 }
 function Dt(e) {
 	me(e), Ve();

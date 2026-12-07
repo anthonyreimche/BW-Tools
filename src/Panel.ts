@@ -67,7 +67,7 @@ export function BwPanel(): ReactElement {
   // values starts from the bag the scope holds now, not this render's snapshot.
   const live = (): BwParams => readParams(scope.getParams());
   const write = (patch: Record<string, number>) => scope.setParams(patch);
-  const commit = (what: string) => scope.commit(`Black & White ${what}`);
+  const commit = (what: string, detail?: string) => scope.commit(`Black & White ${what}`, detail ? { detail } : undefined);
 
   const slider = (
     label: string,
@@ -121,7 +121,11 @@ export function BwPanel(): ReactElement {
           ...fieldPatch(hueKey, v.hue),
           ...(satKey && v.saturation !== undefined ? fieldPatch(satKey, v.saturation) : {}),
         }),
-      onCommit: () => commit(satKey ? `${label.toLowerCase()} colour` : "hue"),
+      onCommit: () => {
+        const now = live();
+        if (satKey) commit(`${label.toLowerCase()} colour`, `Hue ${now[hueKey]}° · Saturation ${now[satKey]}`);
+        else commit("hue");
+      },
     });
 
   const tone = (key: string, label: string, hueKey: NumericKey, satKey: NumericKey) => {
@@ -218,7 +222,7 @@ export function BwPanel(): ReactElement {
         // An unstored default shows as chosen; storing it would be a step that changes nothing.
         if (i === live()[key]) return;
         write(fieldPatch(key, i));
-        commit(`${label.toLowerCase()}: ${options[i]?.label ?? v}`);
+        commit(label.toLowerCase(), options[i]?.label ?? v);
       },
     });
 
