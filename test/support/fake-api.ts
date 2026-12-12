@@ -2,6 +2,7 @@
 // No React: a panel renders through a createElement that records the tree, so
 // a test finds a control by its props and calls its handlers.
 
+import { english } from "../../src/runtime";
 import type { AppStore, DevelopParams, DevelopState, ParamScope, SafelightAPI } from "../../src/safelight";
 
 type StateCreator<T> = (set: (partial: Partial<T> | ((s: T) => Partial<T>)) => void, get: () => T) => T;
@@ -91,11 +92,26 @@ export interface PanelRig {
   /** Puts what renders from here on inside a mask holding `bag`, as the core's
    *  Masking panel does; returns the mask's store. */
   inMask(bag?: Record<string, unknown>): MaskStore;
+  /** Every key the panel asked api.i18n for, in any language. */
+  asked: Set<string>;
+}
+
+/** api.i18n over `messages`, the locale table of `language`, recording every key asked. */
+export function fakeI18n(language = "en", messages: Record<string, string> = {}, asked = new Set<string>()): SafelightAPI["i18n"] {
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return english(messages[key] ?? key, values);
+  };
+  return { t, useT: () => t, language: () => language, useLanguage: () => language, onChange: () => () => {} };
 }
 
 /** The host a panel renders against, with photo "p" open holding `bag`. The ui
  *  kit's components are their names, so a test finds one by type. */
-export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
+export function fakePanelApi(
+  bag: Record<string, unknown> = {},
+  { language = "en", messages = {} }: { language?: string; messages?: Record<string, string> } = {},
+): PanelRig {
+  const asked = new Set<string>();
   const develop = fakeDevelop(new Map([["p", bag]]));
   develop.store.setState({ photoId: "p", paramBag: { ...bag } });
   const maskCommits: string[] = [];
@@ -141,6 +157,7 @@ export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
     },
     stores: { create: fakeStore, useDevelopStore: develop.store },
     keybindings: { getBinding: () => "V" },
+    i18n: fakeI18n(language, messages, asked),
     develop: {
       renderPhotoFrame: (photoId: string) => {
         renders.push(photoId);
@@ -153,5 +170,5 @@ export function fakePanelApi(bag: Record<string, unknown> = {}): PanelRig {
     mask = fakeStore<{ bag: Record<string, unknown> }>({ bag: { ...maskBag } });
     return mask;
   };
-  return { api, develop, maskCommits, renders, inMask };
+  return { api, develop, maskCommits, renders, inMask, asked };
 }

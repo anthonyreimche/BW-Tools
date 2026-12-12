@@ -62,6 +62,10 @@ Colour is untouched.
 Everything is stored per photo, undoes and redoes, takes part in presets and
 Copy/Paste, and renders the same in Develop, the Before view and export.
 
+## Languages
+
+From 1.4.0, on Safelight 3.2.11 or newer, the panel, its notices, the V shortcut, the Library items and Preferences ▸ Black & White follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names stay in English, because they are saved with the edit.
+
 ## Honest notes
 
 - The responses are **generic sensitivity types, not named film stocks**: there
@@ -95,7 +99,7 @@ Copy/Paste, and renders the same in Develop, the Before view and export.
 
 ## Requirements
 
-Safelight 3.2.9 or later.
+Safelight 3.2.11 or later.
 
 ## Licence
 

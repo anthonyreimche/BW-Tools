@@ -20,16 +20,16 @@ import {
   type NumericKey,
 } from "./params";
 import { balanceTitle, type MixView } from "./prefs";
-import { api, h } from "./runtime";
+import { api, english, h, type Translate } from "./runtime";
 import { store } from "./store";
 import { BAND_COLOURS, BAND_LABELS, CUSTOM_RESPONSE, FILTERS, MIX_EV, RESPONSES, TONERS } from "./tables";
 
 /** A hue slider's track: the colour wheel unrolled, red to red in six steps. */
 const hueTrack = (): string => api().ui.gradients.hue({ stops: 7 });
 
-export function weightsReadout(p: BwParams): string {
+export function weightsReadout(p: BwParams, t: Translate = english): string {
   const [r, g, b] = conversionWeights(p);
-  return `Normalized: R ${r.toFixed(2)} · G ${g.toFixed(2)} · B ${b.toFixed(2)}`;
+  return t("Normalized: R {r} · G {g} · B {b}", { r: r.toFixed(2), g: g.toFixed(2), b: b.toFixed(2) });
 }
 
 /** Runs Auto and keeps the session's status in step. A run that throws (a
@@ -45,7 +45,7 @@ export async function pressAuto(run: () => Promise<boolean> = runAuto): Promise<
   } finally {
     store().getState().setAuto("idle");
   }
-  if (!ok) api().ui.notify({ message: "Auto couldn't read the photo", tone: "warning" });
+  if (!ok) api().ui.notify({ message: api().i18n.t("Auto couldn't read the photo"), tone: "warning" });
 }
 
 type Choice = "response" | "filterType" | "toner";
@@ -54,6 +54,7 @@ export function BwPanel(): ReactElement {
   const { Slider, AutoButton, PickerIcon } = api().components;
   const { Button, Select, SegmentedControl, Section, Row, Stack, ColourField, ColourSwatches } = api().ui;
   const scope = api().develop.useParamScope();
+  const t = api().i18n.useT();
   const inMask = scope.maskId !== null;
   const photoId = api().stores.useDevelopStore((s) => s.photoId);
   const target = store()((s) => s.target);
@@ -85,7 +86,7 @@ export function BwPanel(): ReactElement {
     const shown = (v: number) => (reversed ? -v : v) || 0;
     return h(Slider, {
       key,
-      label,
+      label: t(label),
       value: shown(p[key]),
       min,
       max,
@@ -102,7 +103,7 @@ export function BwPanel(): ReactElement {
   // Red, Green and Blue) are told apart by the named group around them; core's
   // Slider takes its accessible name from the visible label.
   const group = (key: string, name: string, child: ReactElement | null) =>
-    child && h<HTMLAttributes<HTMLDivElement>>("div", { key, role: "group", "aria-label": name }, child);
+    child && h<HTMLAttributes<HTMLDivElement>>("div", { key, role: "group", "aria-label": t(name) }, child);
 
   // The eyedropper samples the photo as it was before the conversion: the
   // treatment off, so the pick is the colour the stages receive, not grey.
@@ -111,11 +112,11 @@ export function BwPanel(): ReactElement {
   const colourField = (label: string, hueKey: NumericKey, satKey?: NumericKey) =>
     h(ColourField, {
       key: `colour-${hueKey}`,
-      label,
+      label: t(label),
       hue: p[hueKey],
       ...(satKey ? { saturation: p[satKey] } : {}),
       pick,
-      title: satKey ? `Choose the ${label.toLowerCase()} colour, or pick it from the photo` : "Choose the colour to keep, or pick it from the photo",
+      title: t(satKey ? `Choose the ${label.toLowerCase()} colour, or pick it from the photo` : "Choose the colour to keep, or pick it from the photo"),
       onChange: (v: { hue: number; saturation?: number }) =>
         write({
           ...fieldPatch(hueKey, v.hue),
@@ -152,7 +153,7 @@ export function BwPanel(): ReactElement {
   const bandSlider = (label: string, i: number) =>
     h(Slider, {
       key: `band${i}`,
-      label,
+      label: t(label),
       value: p.bands[i],
       min: -100,
       max: 100,
@@ -169,17 +170,17 @@ export function BwPanel(): ReactElement {
 
   const swatches = h(ColourSwatches, {
     key: "swatches",
-    ariaLabel: "Colour",
-    items: BAND_LABELS.map((label, i) => ({ id: String(i), label, colour: BAND_COLOURS[i] })),
+    ariaLabel: t("Colour"),
+    items: BAND_LABELS.map((label, i) => ({ id: String(i), label: t(label), colour: BAND_COLOURS[i] })),
     value: String(mixColour),
     onChange: (id: string) => store().getState().setMixColour(Number(id)),
   });
 
   const weightSlider = h(Slider, {
     key: "weight",
-    label: "Weight (EV)",
-    ariaLabel: `${BAND_LABELS[mixColour]} weight`,
-    title: "How many stops this colour lightens (positive) or darkens (negative) in grey, at full saturation",
+    label: t("Weight (EV)"),
+    ariaLabel: t("{colour} weight", { colour: t(BAND_LABELS[mixColour]) }),
+    title: t("How many stops this colour lightens (positive) or darkens (negative) in grey, at full saturation"),
     value: bandStops(mixColour),
     min: -MIX_EV,
     max: MIX_EV,
@@ -190,13 +191,13 @@ export function BwPanel(): ReactElement {
   });
 
   const mixLayoutOptions: { value: MixView; label: string; title: string }[] = [
-    { value: "full", label: "Full", title: "A slider for each of the eight colours" },
-    { value: "simple", label: "Simple", title: "Pick a colour, then set its weight in stops" },
+    { value: "full", label: t("Full"), title: t("A slider for each of the eight colours") },
+    { value: "simple", label: t("Simple"), title: t("Pick a colour, then set its weight in stops") },
   ];
 
   const mixLayout = h<HTMLAttributes<HTMLDivElement>>(
     "div",
-    { role: "group", "aria-label": "Mix layout" },
+    { role: "group", "aria-label": t("Mix layout") },
     h(SegmentedControl, {
       size: "sm",
       value: mixView,
@@ -214,9 +215,9 @@ export function BwPanel(): ReactElement {
     h(Select, {
       key,
       value: String(p[key]),
-      ariaLabel: label,
-      title,
-      options: options.map((o, i) => ({ value: String(i), label: o.label })),
+      ariaLabel: t(label),
+      title: t(title),
+      options: options.map((o, i) => ({ value: String(i), label: t(o.label) })),
       onChange: (v: string) => {
         const i = Number(v);
         // An unstored default shows as chosen; storing it would be a step that changes nothing.
@@ -230,7 +231,7 @@ export function BwPanel(): ReactElement {
   const inset = inMask ? undefined : { padding: 12 };
 
   const custom = p.response === CUSTOM_RESPONSE;
-  const weights = custom ? weightsReadout(p) : undefined;
+  const weights = custom ? weightsReadout(p, t) : undefined;
   const mixTools = inMask
     ? null
     : h(
@@ -245,15 +246,15 @@ export function BwPanel(): ReactElement {
             active: target,
             "aria-pressed": target,
             disabled: !photoId,
-            title: "Drag up or down over a colour in the photo to lighten or darken it (Esc ends)",
+            title: t("Drag up or down over a colour in the photo to lighten or darken it (Esc ends)"),
             onClick: () => store().getState().setTarget(!target),
           },
           h(PickerIcon, {}),
-          "Target",
+          t("Target"),
         ),
         h(AutoButton, {
           disabled: !photoId || auto === "busy",
-          title: "Set the eight colours so the photo's colour contrast survives in grey",
+          title: t("Set the eight colours so the photo's colour contrast survives in grey"),
           onClick: () => void pressAuto(),
         }),
       );
@@ -263,7 +264,7 @@ export function BwPanel(): ReactElement {
     { gap: 6, style: inset },
     h(
       Section,
-      { key: "response", title: "Response" },
+      { key: "response", title: t("Response") },
       h(
         Stack,
         { gap: 4 },
@@ -285,7 +286,7 @@ export function BwPanel(): ReactElement {
     ),
     h(
       Section,
-      { key: "filter", title: "Filter" },
+      { key: "filter", title: t("Filter") },
       h(
         Stack,
         { gap: 4 },
@@ -297,7 +298,7 @@ export function BwPanel(): ReactElement {
     ),
     h(
       Section,
-      { key: "mix", title: "Mix", right: mixLayout },
+      { key: "mix", title: t("Mix"), right: mixLayout },
       h(
         Stack,
         { gap: 4 },
@@ -309,7 +310,7 @@ export function BwPanel(): ReactElement {
     ),
     h(
       Section,
-      { key: "keep", title: "Selective colour" },
+      { key: "keep", title: t("Selective colour") },
       group(
         "keep",
         "Selective colour",
@@ -325,7 +326,7 @@ export function BwPanel(): ReactElement {
     ),
     h(
       Section,
-      { key: "toning", title: "Toning" },
+      { key: "toning", title: t("Toning") },
       h(
         Stack,
         { gap: 4 },
@@ -336,7 +337,7 @@ export function BwPanel(): ReactElement {
         tone("hi", "Highlights", "hiHue", "hiSat"),
         tone("sh", "Shadows", "shHue", "shSat"),
         slider("Balance", "balance", -100, 100, {
-          title: balanceTitle(balanceDirection),
+          title: t(balanceTitle(balanceDirection)),
           reversed: balanceDirection === "highlights",
         }),
         tone("paper", "Paper", "paperHue", "paperSat"),

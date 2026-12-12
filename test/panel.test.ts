@@ -5,7 +5,7 @@ import { initRuntime } from "../src/runtime";
 import type { SafelightAPI } from "../src/safelight";
 import { initStore, store, type AutoStatus } from "../src/store";
 import { BAND_COLOURS, BAND_LABELS } from "../src/tables";
-import { elements, fakePanelApi, fakeStore, type FakeElement, type MaskStore, type PanelRig } from "./support/fake-api";
+import { elements, fakeI18n, fakePanelApi, fakeStore, type FakeElement, type MaskStore, type PanelRig } from "./support/fake-api";
 
 describe("panel text", () => {
   it("shows the Custom response's normalized weights", () => {
@@ -22,7 +22,7 @@ describe("pressAuto", () => {
 
   beforeEach(() => {
     notify = vi.fn();
-    initRuntime({ stores: { create: fakeStore }, ui: { notify } } as unknown as SafelightAPI);
+    initRuntime({ stores: { create: fakeStore }, ui: { notify }, i18n: fakeI18n() } as unknown as SafelightAPI);
     initStore();
   });
   afterEach(() => {

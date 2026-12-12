@@ -15,7 +15,7 @@ import type {
   SlotContribution,
 } from "../src/safelight";
 import { store } from "../src/store";
-import { fakeDevelop, fakeStore } from "./support/fake-api";
+import { fakeDevelop, fakeI18n, fakeStore } from "./support/fake-api";
 
 function fakeApi() {
   const registered = {
@@ -60,6 +60,7 @@ function fakeApi() {
     navigation: { current: () => nav.module },
     stores: { create: fakeStore, useDevelopStore: dev.store, useCatalogStore: catalog },
     develop: { setPickDrag: (tool: PickDragTool | null) => void registered.picks.push(tool) },
+    i18n: fakeI18n(),
   } as unknown as SafelightAPI;
   return { host, registered, dev, nav, prefs, setPref, prefListeners };
 }

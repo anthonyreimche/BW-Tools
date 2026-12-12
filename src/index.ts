@@ -71,12 +71,12 @@ export function activate(host: SafelightAPI): void {
 
   host.registerGridMenuItem({
     id: `${EXT_ID}.to-bw`,
-    label: menuLabel("Convert to Black & White"),
+    label: menuLabel("Convert to Black & White", (key, values) => host.i18n.t(key, values)),
     onClick: (ids) => void convertPhotos(ids, true, liveConvertDeps()),
   });
   host.registerGridMenuItem({
     id: `${EXT_ID}.to-colour`,
-    label: menuLabel("Convert to Colour"),
+    label: menuLabel("Convert to Colour", (key, values) => host.i18n.t(key, values)),
     onClick: (ids) => void convertPhotos(ids, false, liveConvertDeps()),
   });
 

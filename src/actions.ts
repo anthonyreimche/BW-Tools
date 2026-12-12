@@ -8,7 +8,7 @@
 import { autoBands } from "./auto";
 import type { FrameSample } from "./frame";
 import { isOn, paramsPatch, readParams, treatmentPatch } from "./params";
-import { api } from "./runtime";
+import { api, english, type Translate } from "./runtime";
 import type { AppStore, DevelopState } from "./safelight";
 import { AUTO_LONG_EDGE, renderOriginal } from "./sample";
 import { BAND_LABELS } from "./tables";
@@ -48,6 +48,8 @@ export interface ConvertDeps {
   photoName(photoId: string): string;
   warn(message: string): void;
   yieldToUi(): Promise<void>;
+  /** The warnings' text in the interface language; English when left out. */
+  t?: Translate;
 }
 
 export function liveConvertDeps(): ConvertDeps {
@@ -64,6 +66,7 @@ export function liveConvertDeps(): ConvertDeps {
       a.ui.notify({ message, tone: "warning" });
     },
     yieldToUi: () => new Promise((resolve) => setTimeout(resolve, 0)),
+    t: (key, values) => a.i18n.t(key, values),
   };
 }
 
@@ -83,8 +86,9 @@ export async function convertPhotos(
 ): Promise<{ converted: string[]; failed: string[] }> {
   const converted: string[] = [];
   const failed: string[] = [];
+  const t = deps.t ?? english;
   if (converting) {
-    deps.warn("A conversion is already running.");
+    deps.warn(t("A conversion is already running."));
     return { converted, failed };
   }
   converting = true;
@@ -130,15 +134,16 @@ export async function convertPhotos(
     converting = false;
   }
   if (failed.length > 0) {
-    deps.warn(`${failed.length} photo(s) couldn't be converted: ${failed.map((id) => deps.photoName(id)).join(", ")}`);
+    deps.warn(t("{count} photo(s) couldn't be converted: {names}", { count: failed.length, names: failed.map((id) => deps.photoName(id)).join(", ") }));
   }
   return { converted, failed };
 }
 
+/** A Library item's label, with the count when more than one photo is selected. */
 export const menuLabel =
-  (base: string) =>
+  (base: string, t: Translate = english) =>
   (ids: string[]): string =>
-    ids.length > 1 ? `${base} (${ids.length})` : base;
+    ids.length > 1 ? t(`${base} ({count})`, { count: ids.length }) : t(base);
 
 export interface AutoDeps {
   develop: AppStore<DevelopState>;
